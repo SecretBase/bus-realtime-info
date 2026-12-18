@@ -15,10 +15,10 @@
 	import type { APIResponse } from '$lib/api/common/types';
 	import type { Direction, OperatorId, Route } from '$lib/api/ctb/types';
 	import { createQuery } from '@tanstack/svelte-query';
-	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
+	import { getCompanyName } from '$lib/utils/company';
 	import {
 		formatEtaMinutes,
 		isArrivalMoreThanOneMinuteAway,
@@ -71,9 +71,7 @@
 							direction: direction as Direction,
 							route,
 							serviceType: '1'
-						}) as unknown as Promise<
-							APIResponse<Route, 'RouteList' | 'Route'>
-						>)
+						}) as unknown as Promise<APIResponse<Route, 'RouteList' | 'Route'>>)
 		})
 	);
 
@@ -117,14 +115,15 @@
 	);
 
 	const stopEtas = $derived(sortEta($etaQuery?.data?.data)?.slice(0, maxEtas));
-	const destination = $derived.by(() => {
-		const fields = favoriteDirectionDest(
-			companyId,
-			direction,
-			$routeQuery.data?.data
-		);
-		return fields ? getDestination(fields) : undefined;
-	});
+	const destFields = $derived(
+		favoriteDirectionDest(companyId, direction, $routeQuery.data?.data)
+	);
+	const destination = $derived(
+		destFields ? getDestination(destFields) : undefined
+	);
+	const stopName = $derived(
+		$stopQuery.data?.data ? getStopName($stopQuery.data.data) : ''
+	);
 	const stopHref = $derived(
 		localizeHref(
 			`/${companyId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
@@ -132,7 +131,7 @@
 	);
 </script>
 
-{#if $etaQuery.isLoading || $stopQuery.isLoading}
+{#if $etaQuery.isLoading || $stopQuery.isLoading || (direction && $routeQuery.isLoading)}
 	<LoadingSkeleton numberOfSkeletonBar={2} />
 {:else if $etaQuery.isError || $stopQuery.isError}
 	<div class="rounded-xl bg-white p-4 shadow-md">
@@ -146,27 +145,33 @@
 		<div class="flex items-start gap-2 p-4 pb-3">
 			<a
 				href={stopHref}
-				class="min-w-0 flex-1 active:opacity-80"
+				class="flex min-w-0 flex-1 gap-3 active:opacity-80"
 				data-sveltekit-preload-data="hover"
 			>
-				<div class="mb-1 flex items-center gap-2">
-					<CompanyBadge {companyId} />
-					<span
-						class="text-vesuvius-900 text-xl font-bold tabular-nums"
+				<div class="shrink-0">
+					<div
+						class="text-vesuvius-900 text-2xl font-bold leading-none tabular-nums"
 						style:--tag={`route-${route}`}
 					>
 						{route}
-					</span>
-
-					<p
-						class="text-vesuvius-700 min-w-0 flex-1 text-sm"
-						style:--tag={`stop-title-${stopId}`}
-					>
-						{getStopName($stopQuery.data.data)}{#if destination}
-							{' '}{m.direction_to({ destination })}{/if}
+					</div>
+					<p class="text-vesuvius-700 mt-1 text-xs">
+						{getCompanyName(companyId)}
 					</p>
 				</div>
-				
+				<div class="min-w-0 flex-1">
+					<p
+						class="text-vesuvius-900 text-lg leading-tight font-bold text-balance"
+						style:--tag={`stop-title-${stopId}`}
+					>
+						{destination ? m.direction_to({ destination }) : stopName}
+					</p>
+					{#if destination}
+						<p class="text-vesuvius-700 mt-1 text-sm leading-snug">
+							{stopName}
+						</p>
+					{/if}
+				</div>
 			</a>
 			<button
 				type="button"
