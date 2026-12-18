@@ -2,11 +2,18 @@
 	import {
 		getETA,
 		getETAQueryKey,
+		getRoute,
+		getRoutesQueryKey,
 		getStop,
 		getStopQueryKey
 	} from '$lib/api/ctb';
-	import { getStop as getKMBStop, getETA as getKmbETA } from '$lib/api/kmb';
-	import type { Direction, OperatorId } from '$lib/api/ctb/types';
+	import {
+		getStop as getKMBStop,
+		getETA as getKmbETA,
+		getRoute as getKMBRoute
+	} from '$lib/api/kmb';
+	import type { APIResponse } from '$lib/api/common/types';
+	import type { Direction, OperatorId, Route } from '$lib/api/ctb/types';
 	import { createQuery } from '@tanstack/svelte-query';
 	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
@@ -17,7 +24,8 @@
 		isArrivalMoreThanOneMinuteAway,
 		sortEta
 	} from '$lib/utils/eta';
-	import { getStopName } from '$lib/utils/localized';
+	import { favoriteDirectionDest } from '$lib/utils/favorite-destination';
+	import { getDestination, getStopName } from '$lib/utils/localized';
 	import { REFETCH_EVERY_TEN_SECONDS } from '$lib/constants';
 
 	const {
@@ -41,6 +49,31 @@
 			queryKey: [...getStopQueryKey({ stopId }), companyId],
 			queryFn: () =>
 				companyId === 'CTB' ? getStop({ stopId }) : getKMBStop({ stop: stopId })
+		})
+	);
+
+	const routeQuery = $derived(
+		createQuery({
+			enabled: Boolean(direction),
+			staleTime: Infinity,
+			queryKey: [
+				...getRoutesQueryKey({
+					companyId: 'CTB',
+					route,
+					direction
+				}),
+				companyId
+			],
+			queryFn: () =>
+				companyId === 'CTB'
+					? getRoute({ companyId: 'CTB', route })
+					: (getKMBRoute({
+							direction: direction as Direction,
+							route,
+							serviceType: '1'
+						}) as unknown as Promise<
+							APIResponse<Route, 'RouteList' | 'Route'>
+						>)
 		})
 	);
 
@@ -84,6 +117,14 @@
 	);
 
 	const stopEtas = $derived(sortEta($etaQuery?.data?.data)?.slice(0, maxEtas));
+	const destination = $derived.by(() => {
+		const fields = favoriteDirectionDest(
+			companyId,
+			direction,
+			$routeQuery.data?.data
+		);
+		return fields ? getDestination(fields) : undefined;
+	});
 	const stopHref = $derived(
 		localizeHref(
 			`/${companyId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
@@ -118,11 +159,12 @@
 					</span>
 
 					<p
-					class="text-vesuvius-700 truncate text-sm"
-					style:--tag={`stop-title-${stopId}`}
-				>
-					{getStopName($stopQuery.data.data)}
-				</p>
+						class="text-vesuvius-700 min-w-0 flex-1 text-sm"
+						style:--tag={`stop-title-${stopId}`}
+					>
+						{getStopName($stopQuery.data.data)}{#if destination}
+							{' '}{m.direction_to({ destination })}{/if}
+					</p>
 				</div>
 				
 			</a>
