@@ -135,7 +135,7 @@
 	<LoadingSkeleton numberOfSkeletonBar={2} />
 {:else if $etaQuery.isError || $stopQuery.isError}
 	<div class="rounded-xl bg-white p-4 shadow-md">
-		<p class="text-vesuvius-900 text-sm">{m.load_data_error()}</p>
+		<p class="text-vesuvius-900 text-base">{m.load_data_error()}</p>
 	</div>
 {:else if $etaQuery.isSuccess && $stopQuery.isSuccess}
 	<article
@@ -150,24 +150,24 @@
 			>
 				<div class="shrink-0">
 					<div
-						class="text-vesuvius-900 text-2xl font-bold leading-none tabular-nums"
+						class="text-vesuvius-900 text-xl font-bold leading-none tabular-nums"
 						style:--tag={`route-${route}`}
 					>
 						{route}
 					</div>
-					<p class="text-vesuvius-700 mt-1 text-xs">
+					<p class="text-vesuvius-700 mt-1 text-base">
 						{getCompanyName(companyId)}
 					</p>
 				</div>
 				<div class="min-w-0 flex-1">
 					<p
-						class="text-vesuvius-900 text-lg leading-tight font-bold text-balance"
+						class="text-vesuvius-900 text-base leading-tight font-bold text-balance"
 						style:--tag={`stop-title-${stopId}`}
 					>
 						{destination ? m.direction_to({ destination }) : stopName}
 					</p>
 					{#if destination}
-						<p class="text-vesuvius-700 mt-1 text-sm leading-snug">
+						<p class="text-vesuvius-700 mt-1 text-base leading-snug">
 							{stopName}
 						</p>
 					{/if}
@@ -201,13 +201,13 @@
 			{#each stopEtas ?? [] as eta}
 				{#if isArrivalMoreThanOneMinuteAway(eta.etaDate) && eta.eta !== null}
 					<span
-						class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm font-medium tabular-nums"
+						class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base font-medium tabular-nums"
 					>
 						{formatEtaMinutes(new Date(eta.eta).getTime())}
 					</span>
 				{:else if eta.eta !== null}
 					<span
-						class="bg-vesuvius-100 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm font-medium"
+						class="bg-vesuvius-100 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base font-medium"
 					>
 						<span class="animate-pulse font-bold text-red-600"
 							>{m.arriving_soon()}</span
@@ -215,14 +215,14 @@
 					</span>
 				{:else}
 					<span
-						class="bg-vesuvius-50 text-vesuvius-600 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm"
+						class="bg-vesuvius-50 text-vesuvius-600 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base"
 					>
 						{m.no_service()}
 					</span>
 				{/if}
 			{:else}
 				<span
-					class="bg-vesuvius-50 text-vesuvius-600 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm"
+					class="bg-vesuvius-50 text-vesuvius-600 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base"
 				>
 					{m.no_service()}
 				</span>
