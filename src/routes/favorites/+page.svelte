@@ -241,7 +241,7 @@
 						{#snippet dragHandle()}
 							<button
 								type="button"
-								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg active:cursor-grabbing {isDragging
+								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm active:cursor-grabbing {isDragging
 									? 'text-vesuvius-800'
 									: ''}"
 								aria-label={m.drag_to_reorder()}
@@ -256,7 +256,7 @@
 									xmlns="http://www.w3.org/2000/svg"
 									viewBox="0 0 16 24"
 									fill="currentColor"
-									class="h-6 w-4"
+									class="h-5 w-3"
 									aria-hidden="true"
 								>
 									<circle cx="5" cy="5" r="1.5" />

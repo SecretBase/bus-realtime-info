@@ -157,7 +157,7 @@
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1">
-		<div class="flex items-start gap-2 p-4 pb-3 {dragHandle ? 'pl-2' : ''}">
+		<div class="flex items-start gap-2 p-4 pb-3">
 			<a
 				href={stopHref}
 				class="flex min-w-0 flex-1 gap-3 active:opacity-80"
@@ -237,7 +237,7 @@
 		</div>
 		<a
 			href={stopHref}
-			class="flex flex-wrap gap-2 px-4 pb-4 active:opacity-80 {dragHandle ? 'pl-2' : ''}"
+			class="flex flex-wrap gap-2 px-4 pb-4 active:opacity-80"
 			data-sveltekit-preload-data="hover"
 		>
 			{#each stopEtas ?? [] as eta}

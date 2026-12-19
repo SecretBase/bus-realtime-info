@@ -99,7 +99,7 @@
 			</div>
 		{/if}
 		<div class="min-w-0 flex-1">
-		<div class="flex items-start gap-2 p-4 pb-3 {dragHandle ? 'pl-2' : ''}">
+		<div class="flex items-start gap-2 p-4 pb-3">
 			<a
 				href={stopHref}
 				class="min-w-0 flex-1 active:opacity-80"
@@ -161,7 +161,7 @@
 		</div>
 		<a
 			href={stopHref}
-			class="grid gap-2 px-4 pb-4 active:opacity-80 {dragHandle ? 'pl-2' : ''}"
+			class="grid gap-2 px-4 pb-4 active:opacity-80"
 			data-sveltekit-preload-data="hover"
 		>
 			{#each directionGroups as group (group.key)}
