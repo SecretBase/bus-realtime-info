@@ -18,7 +18,7 @@
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { getCompanyName } from '$lib/utils/company';
+	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
 	import {
 		formatEtaMinutes,
 		isArrivalMoreThanOneMinuteAway,
@@ -44,11 +44,13 @@
 		onRemove: () => void;
 	}>();
 
+	const operatorId = $derived(companyFromParam(companyId));
+
 	const stopQuery = $derived(
 		createQuery({
-			queryKey: [...getStopQueryKey({ stopId }), companyId],
+			queryKey: [...getStopQueryKey({ stopId }), operatorId],
 			queryFn: () =>
-				companyId === 'CTB' ? getStop({ stopId }) : getKMBStop({ stop: stopId })
+				isCtb(operatorId) ? getStop({ stopId }) : getKMBStop({ stop: stopId })
 		})
 	);
 
@@ -62,10 +64,10 @@
 					route,
 					direction
 				}),
-				companyId
+				operatorId
 			],
 			queryFn: () =>
-				companyId === 'CTB'
+				isCtb(operatorId)
 					? getRoute({ companyId: 'CTB', route })
 					: (getKMBRoute({
 							direction: direction as Direction,
@@ -79,7 +81,7 @@
 		createQuery({
 			queryKey: [
 				...getETAQueryKey({
-					companyId,
+					companyId: operatorId,
 					stopId,
 					route
 				}),
@@ -87,9 +89,9 @@
 			],
 			refetchInterval: REFETCH_EVERY_TEN_SECONDS,
 			queryFn: async () => {
-				if (companyId === 'CTB') {
+				if (isCtb(operatorId)) {
 					const response = await getETA({
-						companyId,
+						companyId: operatorId,
 						stopId,
 						route
 					});
@@ -116,7 +118,7 @@
 
 	const stopEtas = $derived(sortEta($etaQuery?.data?.data)?.slice(0, maxEtas));
 	const destFields = $derived(
-		favoriteDirectionDest(companyId, direction, $routeQuery.data?.data)
+		favoriteDirectionDest(operatorId, direction, $routeQuery.data?.data)
 	);
 	const destination = $derived(
 		destFields ? getDestination(destFields) : undefined
@@ -126,7 +128,7 @@
 	);
 	const stopHref = $derived(
 		localizeHref(
-			`/${companyId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
+			`/${operatorId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
 		)
 	);
 </script>
@@ -140,7 +142,7 @@
 {:else if $etaQuery.isSuccess && $stopQuery.isSuccess}
 	<article
 		class="rounded-xl bg-white shadow-md"
-		style:--tag={`favorite-${companyId}-${route}-${stopId}`}
+		style:--tag={`favorite-${operatorId}-${route}-${stopId}`}
 	>
 		<div class="flex items-start gap-2 p-4 pb-3">
 			<a
@@ -156,7 +158,7 @@
 						{route}
 					</div>
 					<p class="text-vesuvius-700 mt-1 text-base">
-						{getCompanyName(companyId)}
+						{getCompanyName(operatorId)}
 					</p>
 				</div>
 				<div class="min-w-0 flex-1">

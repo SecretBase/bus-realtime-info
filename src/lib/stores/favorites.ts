@@ -10,6 +10,7 @@ export type FavoriteStop = {
 	stopId: string;
 	direction?: string;
 	lastViewedAt?: number;
+	pinned?: boolean;
 };
 
 export const favorites = persisted<{ stops: FavoriteStop[] }>('favorites', {

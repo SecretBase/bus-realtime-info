@@ -1,5 +1,4 @@
 <script lang="ts">
-	import type { OperatorId } from '$lib/api/ctb/types';
 	import { format } from 'date-fns';
 	import { page } from '$app/stores';
 	import RouteHeader from '$lib/components/RouteHeader.svelte';
@@ -20,10 +19,7 @@
 		getBusFareTableQueryKey,
 		lookupBusFare
 	} from '$lib/fare';
-	import {
-		getRoute as getKMBRoute,
-		getRouteStop as getKMBRouteStop
-	} from '$lib/api/kmb';
+	import { getRoute as getKMBRoute } from '$lib/api/kmb';
 
 	import {
 		formatEtaMinutes,
@@ -39,7 +35,12 @@
 	} from '$lib/utils/localized';
 	import { REFETCH_EVERY_TEN_SECONDS } from '$lib/constants';
 	import * as m from '$lib/paraglide/messages.js';
-	import { getCompanyName } from '$lib/utils/company';
+	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
+	import {
+		lastRouteDirections,
+		resolveRouteDirection,
+		routeDirectionKey
+	} from '$lib/stores/route-direction';
 
 	import {
 		favorites,
@@ -47,12 +48,14 @@
 		type FavoriteStop as Stop
 	} from '$lib/stores/favorites';
 
-	const companyId = $state(($page.params.companyId ?? '') as OperatorId);
-	const route = $state($page.params.route ?? '');
-	const stopId = $state($page.params.stopId ?? '');
+	const companyId = $derived(companyFromParam($page.params.companyId));
+	const route = $derived($page.params.route ?? '');
+	const stopId = $derived($page.params.stopId ?? '');
 	const direction = $derived(
-		($page.url.searchParams.get('direction') as 'inbound' | 'outbound') ??
-			'inbound'
+		resolveRouteDirection(
+			$page.url.searchParams.get('direction'),
+			$lastRouteDirections[routeDirectionKey(companyId, route)]
+		)
 	);
 
 	const routeQuery = $derived(
@@ -60,18 +63,15 @@
 			queryKey: getRoutesQueryKey({
 				companyId: 'CTB',
 				route
-			}),
+			}).concat(companyId, direction),
 			queryFn: () => {
-				const currentDirection =
-					($page.url.searchParams.get('direction') as 'inbound' | 'outbound') ??
-					'inbound';
-				return companyId === 'CTB'
+				return isCtb(companyId)
 					? getRoute({
 							companyId: 'CTB',
 							route
 						})
 					: (getKMBRoute({
-							direction: currentDirection,
+							direction,
 							route,
 							serviceType: '1'
 						}) as unknown as Promise<
@@ -81,11 +81,13 @@
 		})
 	);
 
-	const stopQuery = createQuery({
-		queryKey: getStopQueryKey({ stopId }),
-		queryFn: () =>
-			companyId === 'CTB' ? getStop({ stopId }) : getKMBStop({ stop: stopId })
-	});
+	const stopQuery = $derived(
+		createQuery({
+			queryKey: [...getStopQueryKey({ stopId }), companyId],
+			queryFn: () =>
+				isCtb(companyId) ? getStop({ stopId }) : getKMBStop({ stop: stopId })
+		})
+	);
 
 	const etaQuery = $derived(
 		createQuery({
@@ -100,9 +102,9 @@
 			refetchInterval: REFETCH_EVERY_TEN_SECONDS,
 			queryFn: async () => {
 				const dir = direction === 'inbound' ? 'I' : 'O';
-				if (companyId === 'CTB') {
+				if (isCtb(companyId)) {
 					const response = await getETA({
-						companyId,
+						companyId: 'CTB',
 						stopId,
 						route
 					});
@@ -135,9 +137,9 @@
 
 	$effect(() => {
 		touchFavorite({
-			companyId: ($page.params.companyId ?? '') as OperatorId,
-			routeId: $page.params.route ?? '',
-			stopId: $page.params.stopId ?? ''
+			companyId,
+			routeId: route,
+			stopId
 		});
 	});
 

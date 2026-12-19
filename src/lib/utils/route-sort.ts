@@ -1,10 +1,11 @@
-export type FavoriteSortMode = 'recent' | 'route';
+export type FavoriteSortMode = 'recent' | 'route' | 'custom';
 
 export type SortableFavorite = {
 	companyId: string;
 	routeId: string;
 	stopId: string;
 	lastViewedAt?: number;
+	pinned?: boolean;
 };
 
 const ROUTE_ID = /^([A-Za-z]*)(\d+)([A-Za-z]*)$/;
@@ -69,11 +70,22 @@ export function compareFavoritesByRecent(
 	return (b.lastViewedAt ?? 0) - (a.lastViewedAt ?? 0);
 }
 
+export function compareFavoritesByCustom(
+	a: SortableFavorite,
+	b: SortableFavorite
+): number {
+	return Number(!!b.pinned) - Number(!!a.pinned);
+}
+
 export function sortFavorites<T extends SortableFavorite>(
 	stops: T[],
 	mode: FavoriteSortMode
 ): T[] {
 	const copy = [...stops];
+	if (mode === 'custom') {
+		copy.sort(compareFavoritesByCustom);
+		return copy;
+	}
 	copy.sort(
 		mode === 'route' ? compareFavoritesByRoute : compareFavoritesByRecent
 	);
@@ -81,5 +93,68 @@ export function sortFavorites<T extends SortableFavorite>(
 }
 
 export function isFavoriteSortMode(value: unknown): value is FavoriteSortMode {
-	return value === 'recent' || value === 'route';
+	return value === 'recent' || value === 'route' || value === 'custom';
+}
+
+export function favoriteKey(
+	stop: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>
+) {
+	return `${stop.companyId}:${stop.routeId}:${stop.stopId}`;
+}
+
+export function matchesFavorite(
+	a: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>,
+	b: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>
+) {
+	return (
+		a.companyId === b.companyId &&
+		a.routeId === b.routeId &&
+		a.stopId === b.stopId
+	);
+}
+
+function applyVisibleOrder<T extends SortableFavorite>(
+	all: T[],
+	visibleInNewOrder: T[]
+): T[] {
+	const visKeys = new Set(visibleInNewOrder.map(favoriteKey));
+	const queue = [...visibleInNewOrder];
+	return all.map((item) =>
+		visKeys.has(favoriteKey(item)) ? queue.shift()! : item
+	);
+}
+
+export function moveFavorite<T extends SortableFavorite>(
+	all: T[],
+	visible: T[],
+	target: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>,
+	delta: -1 | 1
+): T[] {
+	const ordered = sortFavorites(visible, 'custom');
+	const index = ordered.findIndex((stop) => matchesFavorite(stop, target));
+	const swapWith = index + delta;
+	if (index < 0 || swapWith < 0 || swapWith >= ordered.length) return all;
+	if (!!ordered[index].pinned !== !!ordered[swapWith].pinned) return all;
+	const next = [...ordered];
+	[next[index], next[swapWith]] = [next[swapWith], next[index]];
+	return applyVisibleOrder(all, next);
+}
+
+export function pinFavorite<T extends SortableFavorite>(
+	stops: T[],
+	target: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>
+): T[] {
+	const index = stops.findIndex((stop) => matchesFavorite(stop, target));
+	if (index < 0) return stops;
+	const item = { ...stops[index], pinned: true };
+	return [item, ...stops.filter((_, i) => i !== index)];
+}
+
+export function unpinFavorite<T extends SortableFavorite>(
+	stops: T[],
+	target: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>
+): T[] {
+	return stops.map((stop) =>
+		matchesFavorite(stop, target) ? { ...stop, pinned: false } : stop
+	);
 }

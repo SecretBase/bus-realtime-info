@@ -18,6 +18,7 @@
 		isArrivalMoreThanOneMinuteAway,
 		sortEta
 	} from '$lib/utils/eta';
+	import { companyFromParam, isCtb } from '$lib/utils/company';
 	import { getStopName } from '$lib/utils/localized';
 	import { REFETCH_EVERY_TEN_SECONDS } from '$lib/constants';
 
@@ -37,11 +38,13 @@
 		maxEtas?: number;
 	}>();
 
+	const operatorId = $derived(companyFromParam(companyId));
+
 	const stopQuery = $derived(
 		createQuery({
-			queryKey: [...getStopQueryKey({ stopId }), companyId],
+			queryKey: [...getStopQueryKey({ stopId }), operatorId],
 			queryFn: () =>
-				companyId === 'CTB' ? getStop({ stopId }) : getKMBStop({ stop: stopId })
+				isCtb(operatorId) ? getStop({ stopId }) : getKMBStop({ stop: stopId })
 		})
 	);
 
@@ -49,7 +52,7 @@
 		createQuery({
 			queryKey: [
 				...getETAQueryKey({
-					companyId,
+					companyId: operatorId,
 					stopId,
 					route
 				}),
@@ -57,9 +60,9 @@
 			],
 			refetchInterval: REFETCH_EVERY_TEN_SECONDS,
 			queryFn: async () => {
-				if (companyId === 'CTB') {
+				if (isCtb(operatorId)) {
 					const response = await getETA({
-						companyId,
+						companyId: operatorId,
 						stopId,
 						route
 					});
@@ -94,7 +97,7 @@
 {:else if $etaQuery.isSuccess && $stopQuery.isSuccess}
 	<a
 		href={localizeHref(
-			`/${companyId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
+			`/${operatorId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
 		)}
 		style:--tag={`stop-item-${stopId}`}
 		class={`flex rounded-lg bg-white p-2 shadow-md hover:shadow-lg ${

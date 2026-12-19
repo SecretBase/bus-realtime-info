@@ -6,13 +6,19 @@
 		favorites,
 		favoriteSortMode,
 		resolveFavoriteSortMode,
-		type FavoriteSortMode
+		type FavoriteSortMode,
+		type FavoriteStop
 	} from '$lib/stores/favorites';
 	import type { Direction } from '$lib/api/ctb/types';
 	import { getMtrLineName, getMtrStationName } from '$lib/api/mtr/data';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { sortFavorites } from '$lib/utils/route-sort';
+	import {
+		moveFavorite,
+		pinFavorite,
+		sortFavorites,
+		unpinFavorite
+	} from '$lib/utils/route-sort';
 
 	let filterString = $state('');
 
@@ -36,7 +42,7 @@
 		favoriteSortMode.set(mode);
 	}
 
-	function removeFavorite(stop: (typeof $favorites.stops)[number]) {
+	function removeFavorite(stop: FavoriteStop) {
 		favorites.update((current) => ({
 			...current,
 			stops: current.stops.filter(
@@ -47,6 +53,22 @@
 						favorite.stopId === stop.stopId
 					)
 			)
+		}));
+	}
+
+	function move(stop: FavoriteStop, delta: -1 | 1) {
+		favorites.update((current) => ({
+			...current,
+			stops: moveFavorite(current.stops, stops, stop, delta)
+		}));
+	}
+
+	function togglePin(stop: FavoriteStop) {
+		favorites.update((current) => ({
+			...current,
+			stops: stop.pinned
+				? unpinFavorite(current.stops, stop)
+				: pinFavorite(current.stops, stop)
 		}));
 	}
 </script>
@@ -73,17 +95,24 @@
 			>
 				<Button
 					type="button"
-					class="px-4 py-3"
+					class="px-2 py-3 text-sm"
 					variant={sortMode === 'recent' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'recent'}
 					onclick={() => setSortMode('recent')}>{m.sort_recent()}</Button
 				>
 				<Button
 					type="button"
-					class="px-4 py-3"
+					class="px-2 py-3 text-sm"
 					variant={sortMode === 'route' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'route'}
 					onclick={() => setSortMode('route')}>{m.sort_route()}</Button
+				>
+				<Button
+					type="button"
+					class="px-2 py-3 text-sm"
+					variant={sortMode === 'custom' ? 'primary' : 'secondary'}
+					aria-pressed={sortMode === 'custom'}
+					onclick={() => setSortMode('custom')}>{m.sort_custom()}</Button
 				>
 			</div>
 		{/if}
@@ -106,23 +135,92 @@
 			</div>
 		{:else}
 			<ul class="flex flex-col gap-3">
-				{#each stops as stop (stop.companyId + stop.routeId + stop.stopId)}
-					<li>
-						{#if stop.companyId === 'MTR'}
-							<MtrFavoriteCard
-								line={stop.routeId}
-								station={stop.stopId}
-								onRemove={() => removeFavorite(stop)}
-							/>
-						{:else}
-							<FavoriteCard
-								stopId={stop.stopId}
-								companyId={stop.companyId}
-								route={stop.routeId}
-								direction={stop.direction as Direction}
-								onRemove={() => removeFavorite(stop)}
-							/>
+				{#each stops as stop, index (stop.companyId + stop.routeId + stop.stopId)}
+					<li class="flex items-stretch gap-2">
+						{#if sortMode === 'custom'}
+							<div class="flex shrink-0 flex-col gap-1">
+								<button
+									type="button"
+									class="flex h-11 w-11 items-center justify-center rounded-lg shadow-md {stop.pinned
+										? 'bg-vesuvius-200 text-vesuvius-900'
+										: 'bg-white text-vesuvius-700'}"
+									aria-label={stop.pinned ? m.unpin_favorite() : m.pin_favorite()}
+									aria-pressed={Boolean(stop.pinned)}
+									onclick={() => togglePin(stop)}
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill={stop.pinned ? 'currentColor' : 'none'}
+										stroke="currentColor"
+										stroke-width="2"
+										class="h-5 w-5"
+										aria-hidden="true"
+									>
+										<path
+											d="M16 3v4.5c0 .8.4 1.5 1 2L19 12v2h-5.5V21l-1.5 1-1.5-1v-7H5v-2l2-2.5c.6-.5 1-1.2 1-2V3h8z"
+										/>
+									</svg>
+								</button>
+								<button
+									type="button"
+									class="flex h-11 w-11 items-center justify-center rounded-lg bg-white shadow-md text-vesuvius-700 disabled:opacity-40"
+									aria-label={m.move_favorite_up()}
+									disabled={index === 0 ||
+										Boolean(stop.pinned) !== Boolean(stops[index - 1]?.pinned)}
+									onclick={() => move(stop, -1)}
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										class="h-5 w-5"
+										aria-hidden="true"
+									>
+										<path d="M6 15l6-6 6 6" />
+									</svg>
+								</button>
+								<button
+									type="button"
+									class="flex h-11 w-11 items-center justify-center rounded-lg bg-white shadow-md text-vesuvius-700 disabled:opacity-40"
+									aria-label={m.move_favorite_down()}
+									disabled={index === stops.length - 1 ||
+										Boolean(stop.pinned) !== Boolean(stops[index + 1]?.pinned)}
+									onclick={() => move(stop, 1)}
+								>
+									<svg
+										xmlns="http://www.w3.org/2000/svg"
+										viewBox="0 0 24 24"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										class="h-5 w-5"
+										aria-hidden="true"
+									>
+										<path d="M6 9l6 6 6-6" />
+									</svg>
+								</button>
+							</div>
 						{/if}
+						<div class="min-w-0 flex-1">
+							{#if stop.companyId === 'MTR'}
+								<MtrFavoriteCard
+									line={stop.routeId}
+									station={stop.stopId}
+									onRemove={() => removeFavorite(stop)}
+								/>
+							{:else}
+								<FavoriteCard
+									stopId={stop.stopId}
+									companyId={stop.companyId}
+									route={stop.routeId}
+									direction={stop.direction as Direction}
+									onRemove={() => removeFavorite(stop)}
+								/>
+							{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>

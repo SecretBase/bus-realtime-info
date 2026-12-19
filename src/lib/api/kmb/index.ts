@@ -1,6 +1,6 @@
 import { api } from '../api';
 import type { APIResponse } from '../common/types';
-import type { Direction, Route, Stop } from './types';
+import type { Direction, Route, RouteStop, Stop } from './types';
 
 const kmb = api.create({
 	baseURL: 'https://data.etabus.gov.hk'
@@ -30,6 +30,15 @@ export const getRoute = async (params: GetRouteParams) => {
 export const getStops = async () => {
 	const response = await kmb.get<APIResponse<Stop[], 'Stop'>>(
 		'/v1/transport/kmb/stop'
+	);
+	return response.data;
+};
+
+export const getRouteStopsQueryKey = () => ['kmb-route-stops'] as const;
+
+export const getRouteStops = async () => {
+	const response = await kmb.get<APIResponse<RouteStop[], 'RouteStopList'>>(
+		'/v1/transport/kmb/route-stop'
 	);
 	return response.data;
 };
