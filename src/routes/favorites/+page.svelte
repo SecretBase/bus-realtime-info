@@ -233,17 +233,15 @@
 					{@const isDragging = drag?.key === favoriteKey(stop)}
 					<li
 						data-fav-index={index}
-						class="flex items-stretch gap-1 {isDragging
-							? 'relative z-10'
-							: ''}"
+						class={isDragging ? 'relative z-10' : ''}
 						style:transform={isDragging
 							? `translateY(${drag?.y ?? 0}px)`
 							: undefined}
 					>
-						{#if customMode}
+						{#snippet dragHandle()}
 							<button
 								type="button"
-								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center self-center rounded-lg active:cursor-grabbing {isDragging
+								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg active:cursor-grabbing {isDragging
 									? 'text-vesuvius-800'
 									: ''}"
 								aria-label={m.drag_to_reorder()}
@@ -269,18 +267,18 @@
 									<circle cx="11" cy="19" r="1.5" />
 								</svg>
 							</button>
+						{/snippet}
+						{#if drag && drag.over === index && drag.from !== index}
+							<div
+								class="bg-vesuvius-500 mb-1 h-1 rounded-full"
+								aria-hidden="true"
+							></div>
 						{/if}
 						<div
-							class="min-w-0 flex-1 rounded-xl {isDragging
+							class="rounded-xl {isDragging
 								? 'ring-vesuvius-500 shadow-xl ring-2'
 								: ''}"
 						>
-							{#if drag && drag.over === index && drag.from !== index}
-								<div
-									class="bg-vesuvius-500 mb-1 h-1 rounded-full"
-									aria-hidden="true"
-								></div>
-							{/if}
 							{#if stop.companyId === 'MTR'}
 								<MtrFavoriteCard
 									line={stop.routeId}
@@ -288,6 +286,7 @@
 									onRemove={() => removeFavorite(stop)}
 									pinned={customMode ? Boolean(stop.pinned) : undefined}
 									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
 								/>
 							{:else}
 								<FavoriteCard
@@ -298,6 +297,7 @@
 									onRemove={() => removeFavorite(stop)}
 									pinned={customMode ? Boolean(stop.pinned) : undefined}
 									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
 								/>
 							{/if}
 						</div>

@@ -27,6 +27,7 @@
 	import { favoriteDirectionDest } from '$lib/utils/favorite-destination';
 	import { getDestination, getStopName } from '$lib/utils/localized';
 	import { REFETCH_EVERY_TEN_SECONDS } from '$lib/constants';
+	import type { Snippet } from 'svelte';
 
 	const {
 		stopId,
@@ -36,7 +37,8 @@
 		maxEtas = 3,
 		onRemove,
 		pinned,
-		onTogglePin
+		onTogglePin,
+		dragHandle
 	} = $props<{
 		stopId: string;
 		companyId: OperatorId;
@@ -46,6 +48,7 @@
 		onRemove: () => void;
 		pinned?: boolean;
 		onTogglePin?: () => void;
+		dragHandle?: Snippet;
 	}>();
 
 	const operatorId = $derived(companyFromParam(companyId));
@@ -145,10 +148,16 @@
 	</div>
 {:else if $etaQuery.isSuccess && $stopQuery.isSuccess}
 	<article
-		class="rounded-xl bg-white shadow-md"
+		class="flex items-center rounded-xl bg-white shadow-md"
 		style:--tag={`favorite-${operatorId}-${route}-${stopId}`}
 	>
-		<div class="flex items-start gap-2 p-4 pb-3">
+		{#if dragHandle}
+			<div class="flex shrink-0 items-center pl-1">
+				{@render dragHandle()}
+			</div>
+		{/if}
+		<div class="min-w-0 flex-1">
+		<div class="flex items-start gap-2 p-4 pb-3 {dragHandle ? 'pl-2' : ''}">
 			<a
 				href={stopHref}
 				class="flex min-w-0 flex-1 gap-3 active:opacity-80"
@@ -228,7 +237,7 @@
 		</div>
 		<a
 			href={stopHref}
-			class="flex flex-wrap gap-2 px-4 pb-4 active:opacity-80"
+			class="flex flex-wrap gap-2 px-4 pb-4 active:opacity-80 {dragHandle ? 'pl-2' : ''}"
 			data-sveltekit-preload-data="hover"
 		>
 			{#each stopEtas ?? [] as eta}
@@ -261,5 +270,6 @@
 				</span>
 			{/each}
 		</a>
+		</div>
 	</article>
 {/if}

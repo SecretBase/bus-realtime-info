@@ -23,13 +23,15 @@
 		isArrivalMoreThanOneMinuteAway
 	} from '$lib/utils/eta';
 	import { createQuery } from '@tanstack/svelte-query';
+	import type { Snippet } from 'svelte';
 
-	const { line, station, onRemove, pinned, onTogglePin } = $props<{
+	const { line, station, onRemove, pinned, onTogglePin, dragHandle } = $props<{
 		line: string;
 		station: string;
 		onRemove: () => void;
 		pinned?: boolean;
 		onTogglePin?: () => void;
+		dragHandle?: Snippet;
 	}>();
 
 	const validLine = $derived(isMtrLine(line) ? line : null);
@@ -90,8 +92,14 @@
 		<p class="text-vesuvius-900 text-sm">{m.load_data_error()}</p>
 	</div>
 {:else}
-	<article class="rounded-xl bg-white shadow-md">
-		<div class="flex items-start gap-2 p-4 pb-3">
+	<article class="flex items-center rounded-xl bg-white shadow-md">
+		{#if dragHandle}
+			<div class="flex shrink-0 items-center pl-1">
+				{@render dragHandle()}
+			</div>
+		{/if}
+		<div class="min-w-0 flex-1">
+		<div class="flex items-start gap-2 p-4 pb-3 {dragHandle ? 'pl-2' : ''}">
 			<a
 				href={stopHref}
 				class="min-w-0 flex-1 active:opacity-80"
@@ -153,7 +161,7 @@
 		</div>
 		<a
 			href={stopHref}
-			class="grid gap-2 px-4 pb-4 active:opacity-80"
+			class="grid gap-2 px-4 pb-4 active:opacity-80 {dragHandle ? 'pl-2' : ''}"
 			data-sveltekit-preload-data="hover"
 		>
 			{#each directionGroups as group (group.key)}
@@ -188,5 +196,6 @@
 				</span>
 			{/each}
 		</a>
+		</div>
 	</article>
 {/if}
