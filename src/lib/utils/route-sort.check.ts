@@ -3,6 +3,7 @@ import {
 	moveFavorite,
 	parseRouteId,
 	pinFavorite,
+	reorderFavorite,
 	sortFavorites,
 	unpinFavorite
 } from './route-sort';
@@ -131,6 +132,34 @@ assertEqual(
 	movedFiltered.map((stop) => stop.stopId),
 	['TST', 'B', 'A'],
 	'filtered move up does not drop hidden items'
+);
+
+const mixed = [
+	{ companyId: 'CTB', routeId: '1', stopId: 'P', pinned: true },
+	{ companyId: 'CTB', routeId: '2', stopId: 'Q', pinned: true },
+	{ companyId: 'CTB', routeId: '3', stopId: 'A' },
+	{ companyId: 'CTB', routeId: '4', stopId: 'B' }
+];
+
+assertEqual(
+	reorderFavorite(mixed, mixed, mixed[0], 1).map((stop) => stop.stopId),
+	['Q', 'P', 'A', 'B'],
+	'reorder pinned within pinned'
+);
+assertEqual(
+	reorderFavorite(mixed, mixed, mixed[2], 3).map((stop) => stop.stopId),
+	['P', 'Q', 'B', 'A'],
+	'reorder unpinned within unpinned'
+);
+assertEqual(
+	reorderFavorite(mixed, mixed, mixed[2], 0).map((stop) => stop.stopId),
+	['P', 'Q', 'A', 'B'],
+	'drag across pin boundary does not move or pin'
+);
+assertEqual(
+	reorderFavorite(mixed, mixed, mixed[0], 3).map((stop) => stop.stopId),
+	['Q', 'P', 'A', 'B'],
+	'pinned drag past unpinned clamps to last pinned'
 );
 
 console.log('route-sort.check ok');

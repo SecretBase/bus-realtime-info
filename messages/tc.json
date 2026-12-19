@@ -54,6 +54,7 @@
 	"sort_custom": "自訂",
 	"pin_favorite": "置頂",
 	"unpin_favorite": "取消置頂",
+	"drag_to_reorder": "拖曳排序",
 	"move_favorite_up": "上移",
 	"move_favorite_down": "下移",
 	"more_routes": "+{count}",

@@ -54,6 +54,7 @@
 	"sort_custom": "Custom",
 	"pin_favorite": "Pin to top",
 	"unpin_favorite": "Unpin",
+	"drag_to_reorder": "Drag to reorder",
 	"move_favorite_up": "Move up",
 	"move_favorite_down": "Move down",
 	"more_routes": "+{count}",

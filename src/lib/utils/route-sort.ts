@@ -124,6 +124,28 @@ function applyVisibleOrder<T extends SortableFavorite>(
 	);
 }
 
+export function reorderFavorite<T extends SortableFavorite>(
+	all: T[],
+	visible: T[],
+	target: Pick<SortableFavorite, 'companyId' | 'routeId' | 'stopId'>,
+	toIndex: number
+): T[] {
+	const ordered = sortFavorites(visible, 'custom');
+	const fromIndex = ordered.findIndex((stop) => matchesFavorite(stop, target));
+	if (fromIndex < 0) return all;
+	const pinned = !!ordered[fromIndex].pinned;
+	let lo = fromIndex;
+	let hi = fromIndex;
+	while (lo > 0 && !!ordered[lo - 1].pinned === pinned) lo -= 1;
+	while (hi < ordered.length - 1 && !!ordered[hi + 1].pinned === pinned) hi += 1;
+	const dest = Math.max(lo, Math.min(hi, toIndex));
+	if (dest === fromIndex) return all;
+	const next = [...ordered];
+	const [item] = next.splice(fromIndex, 1);
+	next.splice(dest, 0, item);
+	return applyVisibleOrder(all, next);
+}
+
 export function moveFavorite<T extends SortableFavorite>(
 	all: T[],
 	visible: T[],
@@ -132,12 +154,7 @@ export function moveFavorite<T extends SortableFavorite>(
 ): T[] {
 	const ordered = sortFavorites(visible, 'custom');
 	const index = ordered.findIndex((stop) => matchesFavorite(stop, target));
-	const swapWith = index + delta;
-	if (index < 0 || swapWith < 0 || swapWith >= ordered.length) return all;
-	if (!!ordered[index].pinned !== !!ordered[swapWith].pinned) return all;
-	const next = [...ordered];
-	[next[index], next[swapWith]] = [next[swapWith], next[index]];
-	return applyVisibleOrder(all, next);
+	return reorderFavorite(all, visible, target, index + delta);
 }
 
 export function pinFavorite<T extends SortableFavorite>(

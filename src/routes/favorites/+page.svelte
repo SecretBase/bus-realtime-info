@@ -14,15 +14,28 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import {
+		favoriteKey,
 		moveFavorite,
 		pinFavorite,
+		reorderFavorite,
 		sortFavorites,
 		unpinFavorite
 	} from '$lib/utils/route-sort';
 
 	let filterString = $state('');
+	let listEl: HTMLUListElement | undefined = $state();
+	let drag = $state<{
+		key: string;
+		from: number;
+		over: number;
+		pinned: boolean;
+		y: number;
+		originY: number;
+		slots: number[];
+	} | null>(null);
 
 	const sortMode = $derived(resolveFavoriteSortMode($favoriteSortMode));
+	const customMode = $derived(sortMode === 'custom');
 
 	const stops = $derived.by(() => {
 		const query = filterString.trim().toLowerCase();
@@ -56,13 +69,6 @@
 		}));
 	}
 
-	function move(stop: FavoriteStop, delta: -1 | 1) {
-		favorites.update((current) => ({
-			...current,
-			stops: moveFavorite(current.stops, stops, stop, delta)
-		}));
-	}
-
 	function togglePin(stop: FavoriteStop) {
 		favorites.update((current) => ({
 			...current,
@@ -70,6 +76,90 @@
 				? unpinFavorite(current.stops, stop)
 				: pinFavorite(current.stops, stop)
 		}));
+	}
+
+	function pinBounds(pinned: boolean): [number, number] {
+		let lo = -1;
+		let hi = -1;
+		for (let i = 0; i < stops.length; i++) {
+			if (!!stops[i].pinned === pinned) {
+				if (lo < 0) lo = i;
+				hi = i;
+			}
+		}
+		return lo < 0 ? [0, -1] : [lo, hi];
+	}
+
+	function hoverIndex(clientY: number, pinned: boolean): number {
+		if (!drag) return 0;
+		const [lo, hi] = pinBounds(pinned);
+		if (hi < lo) return 0;
+		let best = lo;
+		for (let i = lo; i <= hi; i++) {
+			if (clientY >= (drag.slots[i] ?? 0)) best = i;
+		}
+		return best;
+	}
+
+	function onHandlePointerDown(
+		event: PointerEvent,
+		index: number,
+		stop: FavoriteStop
+	) {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		const slots = listEl
+			? [...listEl.querySelectorAll<HTMLElement>('[data-fav-index]')].map(
+					(item) => {
+						const rect = item.getBoundingClientRect();
+						return rect.top + rect.height / 2;
+					}
+				)
+			: [];
+		drag = {
+			key: favoriteKey(stop),
+			from: index,
+			over: index,
+			pinned: Boolean(stop.pinned),
+			y: 0,
+			originY: event.clientY,
+			slots
+		};
+	}
+
+	function onHandlePointerMove(event: PointerEvent) {
+		if (!drag) return;
+		drag.y = event.clientY - drag.originY;
+		drag.over = hoverIndex(event.clientY, drag.pinned);
+	}
+
+	function finishDrag(commit: boolean) {
+		if (!drag) return;
+		const target = stops[drag.from];
+		const dest = drag.over;
+		drag = null;
+		if (!commit || !target) return;
+		favorites.update((current) => ({
+			...current,
+			stops: reorderFavorite(current.stops, stops, target, dest)
+		}));
+	}
+
+	function onHandleKeydown(event: KeyboardEvent, stop: FavoriteStop) {
+		if (event.key === 'ArrowUp') {
+			event.preventDefault();
+			favorites.update((current) => ({
+				...current,
+				stops: moveFavorite(current.stops, stops, stop, -1)
+			}));
+		} else if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			favorites.update((current) => ({
+				...current,
+				stops: moveFavorite(current.stops, stops, stop, 1)
+			}));
+		}
 	}
 </script>
 
@@ -134,82 +224,70 @@
 				<p class="text-vesuvius-900">{m.no_matching_routes()}</p>
 			</div>
 		{:else}
-			<ul class="flex flex-col gap-3">
+			<ul
+				bind:this={listEl}
+				class="flex flex-col gap-3"
+				class:select-none={drag}
+			>
 				{#each stops as stop, index (stop.companyId + stop.routeId + stop.stopId)}
-					<li class="flex items-stretch gap-2">
-						{#if sortMode === 'custom'}
-							<div class="flex shrink-0 flex-col gap-1">
-								<button
-									type="button"
-									class="flex h-11 w-11 items-center justify-center rounded-lg shadow-md {stop.pinned
-										? 'bg-vesuvius-200 text-vesuvius-900'
-										: 'bg-white text-vesuvius-700'}"
-									aria-label={stop.pinned ? m.unpin_favorite() : m.pin_favorite()}
-									aria-pressed={Boolean(stop.pinned)}
-									onclick={() => togglePin(stop)}
+					{@const isDragging = drag?.key === favoriteKey(stop)}
+					<li
+						data-fav-index={index}
+						class="flex items-stretch gap-1 {isDragging
+							? 'relative z-10'
+							: ''}"
+						style:transform={isDragging
+							? `translateY(${drag?.y ?? 0}px)`
+							: undefined}
+					>
+						{#if customMode}
+							<button
+								type="button"
+								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-11 shrink-0 cursor-grab touch-none items-center justify-center self-center rounded-lg active:cursor-grabbing {isDragging
+									? 'text-vesuvius-800'
+									: ''}"
+								aria-label={m.drag_to_reorder()}
+								onpointerdown={(event) =>
+									onHandlePointerDown(event, index, stop)}
+								onpointermove={onHandlePointerMove}
+								onpointerup={() => finishDrag(true)}
+								onpointercancel={() => finishDrag(false)}
+								onkeydown={(event) => onHandleKeydown(event, stop)}
+							>
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									viewBox="0 0 16 24"
+									fill="currentColor"
+									class="h-6 w-4"
+									aria-hidden="true"
 								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 24 24"
-										fill={stop.pinned ? 'currentColor' : 'none'}
-										stroke="currentColor"
-										stroke-width="2"
-										class="h-5 w-5"
-										aria-hidden="true"
-									>
-										<path
-											d="M16 3v4.5c0 .8.4 1.5 1 2L19 12v2h-5.5V21l-1.5 1-1.5-1v-7H5v-2l2-2.5c.6-.5 1-1.2 1-2V3h8z"
-										/>
-									</svg>
-								</button>
-								<button
-									type="button"
-									class="flex h-11 w-11 items-center justify-center rounded-lg bg-white shadow-md text-vesuvius-700 disabled:opacity-40"
-									aria-label={m.move_favorite_up()}
-									disabled={index === 0 ||
-										Boolean(stop.pinned) !== Boolean(stops[index - 1]?.pinned)}
-									onclick={() => move(stop, -1)}
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										class="h-5 w-5"
-										aria-hidden="true"
-									>
-										<path d="M6 15l6-6 6 6" />
-									</svg>
-								</button>
-								<button
-									type="button"
-									class="flex h-11 w-11 items-center justify-center rounded-lg bg-white shadow-md text-vesuvius-700 disabled:opacity-40"
-									aria-label={m.move_favorite_down()}
-									disabled={index === stops.length - 1 ||
-										Boolean(stop.pinned) !== Boolean(stops[index + 1]?.pinned)}
-									onclick={() => move(stop, 1)}
-								>
-									<svg
-										xmlns="http://www.w3.org/2000/svg"
-										viewBox="0 0 24 24"
-										fill="none"
-										stroke="currentColor"
-										stroke-width="2"
-										class="h-5 w-5"
-										aria-hidden="true"
-									>
-										<path d="M6 9l6 6 6-6" />
-									</svg>
-								</button>
-							</div>
+									<circle cx="5" cy="5" r="1.5" />
+									<circle cx="11" cy="5" r="1.5" />
+									<circle cx="5" cy="12" r="1.5" />
+									<circle cx="11" cy="12" r="1.5" />
+									<circle cx="5" cy="19" r="1.5" />
+									<circle cx="11" cy="19" r="1.5" />
+								</svg>
+							</button>
 						{/if}
-						<div class="min-w-0 flex-1">
+						<div
+							class="min-w-0 flex-1 rounded-xl {isDragging
+								? 'ring-vesuvius-500 shadow-xl ring-2'
+								: ''}"
+						>
+							{#if drag && drag.over === index && drag.from !== index}
+								<div
+									class="bg-vesuvius-500 mb-1 h-1 rounded-full"
+									aria-hidden="true"
+								></div>
+							{/if}
 							{#if stop.companyId === 'MTR'}
 								<MtrFavoriteCard
 									line={stop.routeId}
 									station={stop.stopId}
 									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
 								/>
 							{:else}
 								<FavoriteCard
@@ -218,6 +296,8 @@
 									route={stop.routeId}
 									direction={stop.direction as Direction}
 									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
 								/>
 							{/if}
 						</div>
