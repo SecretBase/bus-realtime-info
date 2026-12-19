@@ -9,7 +9,7 @@
 	} from '$lib/api/ctb';
 
 	import type { APIResponse } from '$lib/api/common/types';
-	import type { Direction, OperatorId, Route } from '$lib/api/ctb/types';
+	import type { Direction, Route } from '$lib/api/ctb/types';
 	import {
 		getRoute as getKMBRoute,
 		getRouteStop as getKMBRouteStop
@@ -28,7 +28,12 @@
 		lookupBusFare
 	} from '$lib/fare';
 	import * as m from '$lib/paraglide/messages.js';
-	import { getCompanyName } from '$lib/utils/company';
+	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
+	import {
+		lastRouteDirections,
+		resolveRouteDirection,
+		routeDirectionKey
+	} from '$lib/stores/route-direction';
 	import {
 		getDestination,
 		getOrigin,
@@ -36,14 +41,20 @@
 	} from '$lib/utils/localized';
 	import { createQuery } from '@tanstack/svelte-query';
 
+	const companyId = $derived(companyFromParam($page.params.companyId));
+	const route = $derived($page.params.route ?? '');
 	const direction = $derived(
-		($page.url.searchParams.get('direction') as Direction) || 'inbound'
+		resolveRouteDirection(
+			$page.url.searchParams.get('direction'),
+			$lastRouteDirections[routeDirectionKey(companyId, route)]
+		)
 	);
 
-	const companyId = $page.params.companyId as OperatorId;
-	const route = $derived($page.params.route ?? '');
-
 	function setDirection(newDirection: Direction) {
+		lastRouteDirections.update((current) => ({
+			...current,
+			[routeDirectionKey(companyId, route)]: newDirection
+		}));
 		const url = new URL($page.url);
 		url.searchParams.set('direction', newDirection);
 		goto(`${url.pathname}?${url.searchParams.toString()}`, {
@@ -58,9 +69,9 @@
 				companyId: 'CTB',
 				route,
 				direction
-			}),
+			}).concat(companyId),
 			queryFn: () =>
-				companyId === 'CTB'
+				isCtb(companyId)
 					? getRoute({ companyId: 'CTB', route })
 					: (getKMBRoute({
 							direction,
@@ -76,9 +87,9 @@
 				companyId: 'CTB',
 				route,
 				direction
-			}),
+			}).concat(companyId),
 			queryFn: async () => {
-				if (companyId === 'CTB') {
+				if (isCtb(companyId)) {
 					return getRouteStop({
 						companyId: 'CTB',
 						route,
@@ -153,10 +164,9 @@
 					variant={direction === 'inbound' ? 'primary' : 'secondary'}
 					onclick={() => setDirection('inbound')}
 					>{m.direction_to({
-						destination:
-							companyId === 'CTB'
-								? getOrigin($routeQuery.data.data)
-								: getDestination($routeQuery.data.data)
+						destination: isCtb(companyId)
+							? getOrigin($routeQuery.data.data)
+							: getDestination($routeQuery.data.data)
 					})}</Button
 				>
 				<Button
@@ -165,10 +175,9 @@
 					variant={direction === 'outbound' ? 'primary' : 'secondary'}
 					onclick={() => setDirection('outbound')}
 					>{m.direction_to({
-						destination:
-							companyId === 'CTB'
-								? getDestination($routeQuery.data.data)
-								: getOrigin($routeQuery.data.data)
+						destination: isCtb(companyId)
+							? getDestination($routeQuery.data.data)
+							: getOrigin($routeQuery.data.data)
 					})}</Button
 				>
 			</div>

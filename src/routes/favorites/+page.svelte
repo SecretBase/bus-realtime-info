@@ -6,17 +6,36 @@
 		favorites,
 		favoriteSortMode,
 		resolveFavoriteSortMode,
-		type FavoriteSortMode
+		type FavoriteSortMode,
+		type FavoriteStop
 	} from '$lib/stores/favorites';
 	import type { Direction } from '$lib/api/ctb/types';
 	import { getMtrLineName, getMtrStationName } from '$lib/api/mtr/data';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { sortFavorites } from '$lib/utils/route-sort';
+	import {
+		favoriteKey,
+		moveFavorite,
+		pinFavorite,
+		reorderFavorite,
+		sortFavorites,
+		unpinFavorite
+	} from '$lib/utils/route-sort';
 
 	let filterString = $state('');
+	let listEl: HTMLUListElement | undefined = $state();
+	let drag = $state<{
+		key: string;
+		from: number;
+		over: number;
+		pinned: boolean;
+		y: number;
+		originY: number;
+		slots: number[];
+	} | null>(null);
 
 	const sortMode = $derived(resolveFavoriteSortMode($favoriteSortMode));
+	const customMode = $derived(sortMode === 'custom');
 
 	const stops = $derived.by(() => {
 		const query = filterString.trim().toLowerCase();
@@ -36,7 +55,7 @@
 		favoriteSortMode.set(mode);
 	}
 
-	function removeFavorite(stop: (typeof $favorites.stops)[number]) {
+	function removeFavorite(stop: FavoriteStop) {
 		favorites.update((current) => ({
 			...current,
 			stops: current.stops.filter(
@@ -48,6 +67,99 @@
 					)
 			)
 		}));
+	}
+
+	function togglePin(stop: FavoriteStop) {
+		favorites.update((current) => ({
+			...current,
+			stops: stop.pinned
+				? unpinFavorite(current.stops, stop)
+				: pinFavorite(current.stops, stop)
+		}));
+	}
+
+	function pinBounds(pinned: boolean): [number, number] {
+		let lo = -1;
+		let hi = -1;
+		for (let i = 0; i < stops.length; i++) {
+			if (!!stops[i].pinned === pinned) {
+				if (lo < 0) lo = i;
+				hi = i;
+			}
+		}
+		return lo < 0 ? [0, -1] : [lo, hi];
+	}
+
+	function hoverIndex(clientY: number, pinned: boolean): number {
+		if (!drag) return 0;
+		const [lo, hi] = pinBounds(pinned);
+		if (hi < lo) return 0;
+		let best = lo;
+		for (let i = lo; i <= hi; i++) {
+			if (clientY >= (drag.slots[i] ?? 0)) best = i;
+		}
+		return best;
+	}
+
+	function onHandlePointerDown(
+		event: PointerEvent,
+		index: number,
+		stop: FavoriteStop
+	) {
+		if (event.button !== 0) return;
+		event.preventDefault();
+		(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+		const slots = listEl
+			? [...listEl.querySelectorAll<HTMLElement>('[data-fav-index]')].map(
+					(item) => {
+						const rect = item.getBoundingClientRect();
+						return rect.top + rect.height / 2;
+					}
+				)
+			: [];
+		drag = {
+			key: favoriteKey(stop),
+			from: index,
+			over: index,
+			pinned: Boolean(stop.pinned),
+			y: 0,
+			originY: event.clientY,
+			slots
+		};
+	}
+
+	function onHandlePointerMove(event: PointerEvent) {
+		if (!drag) return;
+		drag.y = event.clientY - drag.originY;
+		drag.over = hoverIndex(event.clientY, drag.pinned);
+	}
+
+	function finishDrag(commit: boolean) {
+		if (!drag) return;
+		const target = stops[drag.from];
+		const dest = drag.over;
+		drag = null;
+		if (!commit || !target) return;
+		favorites.update((current) => ({
+			...current,
+			stops: reorderFavorite(current.stops, stops, target, dest)
+		}));
+	}
+
+	function onHandleKeydown(event: KeyboardEvent, stop: FavoriteStop) {
+		if (event.key === 'ArrowUp') {
+			event.preventDefault();
+			favorites.update((current) => ({
+				...current,
+				stops: moveFavorite(current.stops, stops, stop, -1)
+			}));
+		} else if (event.key === 'ArrowDown') {
+			event.preventDefault();
+			favorites.update((current) => ({
+				...current,
+				stops: moveFavorite(current.stops, stops, stop, 1)
+			}));
+		}
 	}
 </script>
 
@@ -73,17 +185,24 @@
 			>
 				<Button
 					type="button"
-					class="px-4 py-3"
+					class="px-2 py-3 text-sm"
 					variant={sortMode === 'recent' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'recent'}
 					onclick={() => setSortMode('recent')}>{m.sort_recent()}</Button
 				>
 				<Button
 					type="button"
-					class="px-4 py-3"
+					class="px-2 py-3 text-sm"
 					variant={sortMode === 'route' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'route'}
 					onclick={() => setSortMode('route')}>{m.sort_route()}</Button
+				>
+				<Button
+					type="button"
+					class="px-2 py-3 text-sm"
+					variant={sortMode === 'custom' ? 'primary' : 'secondary'}
+					aria-pressed={sortMode === 'custom'}
+					onclick={() => setSortMode('custom')}>{m.sort_custom()}</Button
 				>
 			</div>
 		{/if}
@@ -105,24 +224,83 @@
 				<p class="text-vesuvius-900">{m.no_matching_routes()}</p>
 			</div>
 		{:else}
-			<ul class="flex flex-col gap-3">
-				{#each stops as stop (stop.companyId + stop.routeId + stop.stopId)}
-					<li>
-						{#if stop.companyId === 'MTR'}
-							<MtrFavoriteCard
-								line={stop.routeId}
-								station={stop.stopId}
-								onRemove={() => removeFavorite(stop)}
-							/>
-						{:else}
-							<FavoriteCard
-								stopId={stop.stopId}
-								companyId={stop.companyId}
-								route={stop.routeId}
-								direction={stop.direction as Direction}
-								onRemove={() => removeFavorite(stop)}
-							/>
+			<ul
+				bind:this={listEl}
+				class="flex flex-col gap-3"
+				class:select-none={drag}
+			>
+				{#each stops as stop, index (stop.companyId + stop.routeId + stop.stopId)}
+					{@const isDragging = drag?.key === favoriteKey(stop)}
+					<li
+						data-fav-index={index}
+						class={isDragging ? 'relative z-10' : ''}
+						style:transform={isDragging
+							? `translateY(${drag?.y ?? 0}px)`
+							: undefined}
+					>
+						{#snippet dragHandle()}
+							<button
+								type="button"
+								class="text-vesuvius-500 hover:text-vesuvius-800 flex h-11 w-4 shrink-0 cursor-grab touch-none items-center justify-center rounded-sm active:cursor-grabbing {isDragging
+									? 'text-vesuvius-800'
+									: ''}"
+								aria-label={m.drag_to_reorder()}
+								onpointerdown={(event) =>
+									onHandlePointerDown(event, index, stop)}
+								onpointermove={onHandlePointerMove}
+								onpointerup={() => finishDrag(true)}
+								onpointercancel={() => finishDrag(false)}
+								onkeydown={(event) => onHandleKeydown(event, stop)}
+							>
+								<svg
+									xmlns="http://www.w3.org/2000/svg"
+									viewBox="0 0 16 24"
+									fill="currentColor"
+									class="h-5 w-3"
+									aria-hidden="true"
+								>
+									<circle cx="5" cy="5" r="1.5" />
+									<circle cx="11" cy="5" r="1.5" />
+									<circle cx="5" cy="12" r="1.5" />
+									<circle cx="11" cy="12" r="1.5" />
+									<circle cx="5" cy="19" r="1.5" />
+									<circle cx="11" cy="19" r="1.5" />
+								</svg>
+							</button>
+						{/snippet}
+						{#if drag && drag.over === index && drag.from !== index}
+							<div
+								class="bg-vesuvius-500 mb-1 h-1 rounded-full"
+								aria-hidden="true"
+							></div>
 						{/if}
+						<div
+							class="rounded-xl {isDragging
+								? 'ring-vesuvius-500 shadow-xl ring-2'
+								: ''}"
+						>
+							{#if stop.companyId === 'MTR'}
+								<MtrFavoriteCard
+									line={stop.routeId}
+									station={stop.stopId}
+									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
+								/>
+							{:else}
+								<FavoriteCard
+									stopId={stop.stopId}
+									companyId={stop.companyId}
+									route={stop.routeId}
+									direction={stop.direction as Direction}
+									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
+								/>
+							{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>

@@ -101,3 +101,15 @@ export const getStop = async ({ stopId }: GetStopParams) => {
 	const response = await ctb.get<APIResponse<Stop, 'Stop'>>(`/stop/${stopId}`);
 	return response.data;
 };
+
+export const getCtbStopIndexQueryKey = () => ['ctb-stop-index'] as const;
+
+export const getCtbStopIndex = async () => {
+	const response = await fetch('/ctb-stops.json');
+	if (!response.ok) {
+		throw new Error('Unable to load Citybus stops');
+	}
+	return response.json() as Promise<
+		import('$lib/utils/stop-index').CtbStopIndexFile
+	>;
+};

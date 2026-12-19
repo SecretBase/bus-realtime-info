@@ -1,4 +1,5 @@
 import type { Direction, OperatorId } from '$lib/api/ctb/types';
+import { isCtb } from '$lib/utils/company';
 import {
 	mtrLineStations,
 	mtrStations,
@@ -74,8 +75,9 @@ export function fareDirectionEnds(
 		dest_en: string;
 	}
 ) {
-	const towardsOrigin =
-		companyId === 'CTB' ? direction === 'inbound' : direction === 'outbound';
+	const towardsOrigin = isCtb(companyId)
+		? direction === 'inbound'
+		: direction === 'outbound';
 	return towardsOrigin
 		? { destTc: route.orig_tc, destEn: route.orig_en }
 		: { destTc: route.dest_tc, destEn: route.dest_en };

@@ -23,11 +23,15 @@
 		isArrivalMoreThanOneMinuteAway
 	} from '$lib/utils/eta';
 	import { createQuery } from '@tanstack/svelte-query';
+	import type { Snippet } from 'svelte';
 
-	const { line, station, onRemove } = $props<{
+	const { line, station, onRemove, pinned, onTogglePin, dragHandle } = $props<{
 		line: string;
 		station: string;
 		onRemove: () => void;
+		pinned?: boolean;
+		onTogglePin?: () => void;
+		dragHandle?: Snippet;
 	}>();
 
 	const validLine = $derived(isMtrLine(line) ? line : null);
@@ -88,7 +92,13 @@
 		<p class="text-vesuvius-900 text-sm">{m.load_data_error()}</p>
 	</div>
 {:else}
-	<article class="rounded-xl bg-white shadow-md">
+	<article class="flex items-center rounded-xl bg-white shadow-md">
+		{#if dragHandle}
+			<div class="flex shrink-0 items-center pl-1">
+				{@render dragHandle()}
+			</div>
+		{/if}
+		<div class="min-w-0 flex-1">
 		<div class="flex items-start gap-2 p-4 pb-3">
 			<a
 				href={stopHref}
@@ -102,25 +112,52 @@
 					</p>
 				</div>
 			</a>
-			<button
-				type="button"
-				class="text-vesuvius-500 hover:bg-vesuvius-100 hover:text-vesuvius-700 -mt-1 -mr-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-colors"
-				aria-label={m.remove_favorite_aria()}
-				onclick={onRemove}
-			>
-				<svg
-					xmlns="http://www.w3.org/2000/svg"
-					viewBox="0 0 24 24"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2"
-					stroke-linecap="round"
-					class="h-5 w-5"
-					aria-hidden="true"
+			<div class="-mt-1 -mr-1 flex shrink-0">
+				{#if onTogglePin}
+					<button
+						type="button"
+						class="flex h-11 w-11 items-center justify-center rounded-full transition-colors {pinned
+							? 'text-vesuvius-800 hover:bg-vesuvius-100'
+							: 'text-vesuvius-500 hover:bg-vesuvius-100 hover:text-vesuvius-700'}"
+						aria-label={pinned ? m.unpin_favorite() : m.pin_favorite()}
+						aria-pressed={Boolean(pinned)}
+						onclick={onTogglePin}
+					>
+						<svg
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill={pinned ? 'currentColor' : 'none'}
+							stroke="currentColor"
+							stroke-width="2"
+							class="h-5 w-5"
+							aria-hidden="true"
+						>
+							<path
+								d="M16 3v4.5c0 .8.4 1.5 1 2L19 12v2h-5.5V21l-1.5 1-1.5-1v-7H5v-2l2-2.5c.6-.5 1-1.2 1-2V3h8z"
+							/>
+						</svg>
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="text-vesuvius-500 hover:bg-vesuvius-100 hover:text-vesuvius-700 flex h-11 w-11 items-center justify-center rounded-full transition-colors"
+					aria-label={m.remove_favorite_aria()}
+					onclick={onRemove}
 				>
-					<path d="M18 6 6 18M6 6l12 12" />
-				</svg>
-			</button>
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						class="h-5 w-5"
+						aria-hidden="true"
+					>
+						<path d="M18 6 6 18M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
 		</div>
 		<a
 			href={stopHref}
@@ -159,5 +196,6 @@
 				</span>
 			{/each}
 		</a>
+		</div>
 	</article>
 {/if}

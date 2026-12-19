@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { OperatorId } from '$lib/api/ctb/types';
-	import { getCompanyName } from '$lib/utils/company';
+	import { getCompanyName, isKmb } from '$lib/utils/company';
 
 	const {
 		companyId,
@@ -16,7 +16,7 @@
 	const displayName = $derived(getCompanyName(companyId));
 
 	const colorClass = $derived(
-		companyId === 'KMB'
+		isKmb(companyId)
 			? 'bg-red-100 text-red-800 border-red-200'
 			: 'bg-blue-100 text-blue-800 border-blue-200'
 	);

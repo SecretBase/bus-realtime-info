@@ -1,10 +1,20 @@
 <script lang="ts">
-	import { getStops } from '$lib/api/kmb';
+	import { getCtbStopIndex, getCtbStopIndexQueryKey } from '$lib/api/ctb';
+	import { getRouteStops, getRoutes as getKMBRoutes, getStops } from '$lib/api/kmb';
 	import Button from '$lib/components/Button.svelte';
+	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
-	import { getStopName } from '$lib/utils/localized';
+	import {
+		buildKmbIndexedStops,
+		distanceMeters,
+		expandCtbStops,
+		SEARCH_ROUTE_LIMIT,
+		stopMatchesQuery,
+		type IndexedStop
+	} from '$lib/utils/stop-index';
+	import { getDestination, getStopName } from '$lib/utils/localized';
 	import { createQuery } from '@tanstack/svelte-query';
 
 	const NEARBY_DISTANCE_OPTIONS = [100, 200, 400] as const;
@@ -12,34 +22,67 @@
 	let activeTab = $state<'search' | 'nearby'>('search');
 	let searchFilter = $state('');
 	let nearbyMaxDistance = $state<(typeof NEARBY_DISTANCE_OPTIONS)[number]>(200);
-	let nearbyStops = $state<
-		{ stop: string; name_tc: string; name_en: string; distanceMeters: number }[]
-	>([]);
+	let userLocation = $state<{ latitude: number; longitude: number } | null>(
+		null
+	);
 	let nearbyState = $state<
 		'idle' | 'loading' | 'denied' | 'unavailable' | 'ready'
 	>('idle');
 
-	const stopsQuery = createQuery({
+	const kmbStopsQuery = createQuery({
 		staleTime: Infinity,
 		queryKey: ['kmb-stops'],
 		queryFn: () => getStops()
 	});
 
-	const allStops = $derived($stopsQuery.data?.data ?? []);
+	const kmbRouteStopsQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: ['kmb-route-stops'],
+		queryFn: () => getRouteStops()
+	});
+
+	const kmbRoutesQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: ['kmb-routes'],
+		queryFn: () => getKMBRoutes()
+	});
+
+	const ctbIndexQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: getCtbStopIndexQueryKey(),
+		queryFn: () => getCtbStopIndex()
+	});
+
+	const kmbStops = $derived(
+		$kmbStopsQuery.data?.data
+			? buildKmbIndexedStops(
+					$kmbStopsQuery.data.data,
+					$kmbRouteStopsQuery.data?.data ?? [],
+					$kmbRoutesQuery.data?.data ?? []
+				)
+			: []
+	);
+
+	const ctbStops = $derived(
+		$ctbIndexQuery.data ? expandCtbStops($ctbIndexQuery.data) : []
+	);
+
+	const allStops = $derived([...kmbStops, ...ctbStops]);
 
 	const searchResults = $derived(
-		allStops
-			.filter((stop) => {
-				const query = searchFilter.trim().toLowerCase();
-				if (!query) return false;
-				return (
-					stop.name_tc.includes(searchFilter.trim()) ||
-					stop.name_en.toLowerCase().includes(query) ||
-					stop.stop.toLowerCase().includes(query)
-				);
-			})
-			.slice(0, 50)
+		allStops.filter((stop) => stopMatchesQuery(stop, searchFilter)).slice(0, 50)
 	);
+
+	const nearbyStops = $derived.by(() => {
+		const location = userLocation;
+		if (!location) return [];
+		return allStops
+			.map((stop) => ({
+				...stop,
+				distanceMeters: distanceMeters(stop, location.latitude, location.longitude)
+			}))
+			.sort((a, b) => a.distanceMeters - b.distanceMeters);
+	});
 
 	const filteredNearbyStops = $derived(
 		nearbyStops
@@ -47,8 +90,17 @@
 			.slice(0, 20)
 	);
 
+	const isLoading = $derived(
+		($kmbStopsQuery.isLoading && !$kmbStopsQuery.data) ||
+			($ctbIndexQuery.isLoading && !$ctbIndexQuery.data)
+	);
+	const isError = $derived(
+		($kmbStopsQuery.isError && !$kmbStopsQuery.data) ||
+			($ctbIndexQuery.isError && !$ctbIndexQuery.data && kmbStops.length === 0)
+	);
+
 	function findNearbyStops() {
-		if (!navigator?.geolocation || !allStops.length) {
+		if (!navigator?.geolocation) {
 			nearbyState = 'unavailable';
 			return;
 		}
@@ -57,18 +109,10 @@
 
 		navigator.geolocation.getCurrentPosition(
 			(position) => {
-				const { latitude, longitude } = position.coords;
-				nearbyStops = allStops
-					.map((stop) => ({
-						stop: stop.stop,
-						name_tc: stop.name_tc,
-						name_en: stop.name_en,
-						distanceMeters: Math.hypot(
-							(stop.lat - latitude) * 111_320,
-							(stop.long - longitude) * 85_000
-						)
-					}))
-					.sort((a, b) => a.distanceMeters - b.distanceMeters);
+				userLocation = {
+					latitude: position.coords.latitude,
+					longitude: position.coords.longitude
+				};
 				nearbyState = 'ready';
 			},
 			(error) => {
@@ -78,11 +122,38 @@
 			{ enableHighAccuracy: true, timeout: 10000 }
 		);
 	}
+
+	function retry() {
+		if ($kmbStopsQuery.isError) $kmbStopsQuery.refetch();
+		if ($kmbRouteStopsQuery.isError) $kmbRouteStopsQuery.refetch();
+		if ($kmbRoutesQuery.isError) $kmbRoutesQuery.refetch();
+		if ($ctbIndexQuery.isError) $ctbIndexQuery.refetch();
+	}
 </script>
 
 <svelte:head>
 	<title>{m.page_title_search_stops()}</title>
 </svelte:head>
+
+{#snippet routeLabels(stop: IndexedStop)}
+	{@const shown = stop.routes.slice(0, SEARCH_ROUTE_LIMIT)}
+	{@const extra = stop.routes.length - shown.length}
+	{#if shown.length > 0}
+		<div class="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+			{#each shown as item}
+				<span class="text-vesuvius-700 text-sm">
+					{m.route_to_dest({
+						route: item.route,
+						destination: getDestination(item)
+					})}
+				</span>
+			{/each}
+			{#if extra > 0}
+				<span class="text-vesuvius-600 text-sm">{m.more_routes({ count: extra })}</span>
+			{/if}
+		</div>
+	{/if}
+{/snippet}
 
 <div
 	class="grid-flow-cols routes-filter-grid grid h-full w-full max-w-md gap-4 px-4 py-4"
@@ -132,16 +203,16 @@
 	</div>
 
 	<div class="no-scroll-bar h-full min-h-0 overflow-y-auto">
-		{#if $stopsQuery.isLoading}
+		{#if isLoading}
 			<LoadingSkeleton />
-		{:else if $stopsQuery.isError}
+		{:else if isError}
 			<div class="rounded-xl bg-white p-6 text-center shadow-md">
 				<p class="text-vesuvius-900">{m.stops_load_error()}</p>
 				<Button
 					type="button"
 					variant="primary"
 					class="mt-4 px-6 py-3"
-					onclick={() => $stopsQuery.refetch()}>{m.retry()}</Button
+					onclick={retry}>{m.retry()}</Button
 				>
 			</div>
 		{:else if activeTab === 'search'}
@@ -155,14 +226,21 @@
 				</div>
 			{:else}
 				<ul class="grid gap-3">
-					{#each searchResults as stop}
+					{#each searchResults as stop (stop.companyId + stop.stop)}
 						<li>
 							<a
 								href={localizeHref(`/stops/${stop.stop}`)}
 								class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
 							>
-								<span class="text-vesuvius-900 font-medium">{getStopName(stop)}</span
-								>
+								<div class="flex items-start gap-3">
+									<CompanyBadge companyId={stop.companyId} />
+									<div class="min-w-0 flex-1">
+										<span class="text-vesuvius-900 font-medium"
+											>{getStopName(stop)}</span
+										>
+										{@render routeLabels(stop)}
+									</div>
+								</div>
 							</a>
 						</li>
 					{/each}
@@ -206,18 +284,28 @@
 			</div>
 		{:else}
 			<ul class="grid gap-3">
-				{#each filteredNearbyStops as stop}
+				{#each filteredNearbyStops as stop (stop.companyId + stop.stop)}
 					<li>
 						<a
 							href={localizeHref(`/stops/${stop.stop}`)}
-							class="flex items-center justify-between rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
+							class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
 						>
-							<span class="text-vesuvius-900 font-medium">{getStopName(stop)}</span>
-							<span class="text-vesuvius-700 text-sm"
-								>{m.distance_meters({
-									distance: Math.round(stop.distanceMeters)
-								})}</span
-							>
+							<div class="flex items-start gap-3">
+								<CompanyBadge companyId={stop.companyId} />
+								<div class="min-w-0 flex-1">
+									<div class="flex items-start justify-between gap-2">
+										<span class="text-vesuvius-900 font-medium"
+											>{getStopName(stop)}</span
+										>
+										<span class="text-vesuvius-700 shrink-0 text-sm"
+											>{m.distance_meters({
+												distance: Math.round(stop.distanceMeters)
+											})}</span
+										>
+									</div>
+									{@render routeLabels(stop)}
+								</div>
+							</div>
 						</a>
 					</li>
 				{/each}

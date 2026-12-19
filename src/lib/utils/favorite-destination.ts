@@ -18,7 +18,7 @@ export function favoriteDirectionDest(
 	route: RouteEnds | undefined
 ): { dest_tc: string; dest_en: string } | undefined {
 	if (!direction || !route) return undefined;
-	if (companyId === 'CTB' && direction === 'inbound') {
+	if (companyId.toUpperCase() === 'CTB' && direction === 'inbound') {
 		return { dest_tc: route.orig_tc, dest_en: route.orig_en };
 	}
 	return { dest_tc: route.dest_tc, dest_en: route.dest_en };

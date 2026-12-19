@@ -39,12 +39,20 @@ registerRoute(
 	})
 );
 
-// Cache KMB routes endpoints only (exclude ETA endpoints)
+// Cache KMB route/stop lists (exclude ETA endpoints)
 registerRoute(
 	({ url }) =>
 		url.origin === 'https://data.etabus.gov.hk' &&
 		url.pathname.startsWith('/v1/transport/kmb') &&
-		url.pathname.includes('/route'),
+		!url.pathname.includes('eta'),
+	new StaleWhileRevalidate({
+		cacheName: 'api-cache',
+		plugins: [new CacheableResponsePlugin({ statuses: [200] })]
+	})
+);
+
+registerRoute(
+	({ url }) => url.pathname === '/ctb-stops.json',
 	new StaleWhileRevalidate({
 		cacheName: 'api-cache',
 		plugins: [new CacheableResponsePlugin({ statuses: [200] })]

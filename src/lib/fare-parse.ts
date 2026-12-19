@@ -174,6 +174,7 @@ export function lookupBusFare(
 ) {
 	if (!table) return;
 	const routeKey = route.toUpperCase();
+	company = company.toUpperCase();
 	const dests = [destTc, destEn]
 		.filter(Boolean)
 		.map((name) => normalizeName(name as string));
