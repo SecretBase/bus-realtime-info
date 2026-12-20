@@ -8,11 +8,16 @@ const config: UserConfig = {
 		paraglideVitePlugin({
 			project: './project.inlang',
 			outdir: './src/lib/paraglide',
-			strategy: ['url', 'cookie', 'baseLocale']
-		}),
-		paraglideVitePlugin({
-			project: './project.inlang',
-			outdir: './src/lib/paraglide'
+			strategy: ['url', 'cookie', 'baseLocale'],
+			urlPatterns: [
+				{
+					pattern: '/:path(.*)?',
+					localized: [
+						['en', '/en/:path(.*)?'],
+						['tc', '/:path(.*)?']
+					]
+				}
+			]
 		})
 	],
 	define: { 'process.env.NODE_ENV': `"${process.env.NODE_ENV}"` }

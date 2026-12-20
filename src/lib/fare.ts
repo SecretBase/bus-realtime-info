@@ -1,11 +1,11 @@
 import type { Direction, OperatorId } from '$lib/api/ctb/types';
-import { isCtb } from '$lib/utils/company';
 import {
 	mtrLineStations,
 	mtrStations,
 	type MtrLineId,
 	type MtrStationId
 } from '$lib/api/mtr/data';
+import { favoriteDirectionDest } from '$lib/utils/favorite-destination';
 import {
 	parseBusFareTable,
 	parseMtrFareTable,
@@ -75,12 +75,11 @@ export function fareDirectionEnds(
 		dest_en: string;
 	}
 ) {
-	const towardsOrigin = isCtb(companyId)
-		? direction === 'inbound'
-		: direction === 'outbound';
-	return towardsOrigin
-		? { destTc: route.orig_tc, destEn: route.orig_en }
-		: { destTc: route.dest_tc, destEn: route.dest_en };
+	const dest = favoriteDirectionDest(companyId, direction, route);
+	return {
+		destTc: dest?.dest_tc ?? '',
+		destEn: dest?.dest_en ?? ''
+	};
 }
 
 export async function getMtrFareTable(kind: MtrFareKind) {

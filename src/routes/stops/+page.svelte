@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { getCtbStopIndex, getCtbStopIndexQueryKey } from '$lib/api/ctb';
-	import { getRouteStops, getRoutes as getKMBRoutes, getStops } from '$lib/api/kmb';
+	import { getKmbStopIndex, getKmbStopIndexQueryKey } from '$lib/api/kmb';
 	import Button from '$lib/components/Button.svelte';
 	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import {
-		buildKmbIndexedStops,
 		distanceMeters,
 		expandCtbStops,
+		expandKmbStops,
 		SEARCH_ROUTE_LIMIT,
 		stopMatchesQuery,
 		type IndexedStop
@@ -29,22 +29,10 @@
 		'idle' | 'loading' | 'denied' | 'unavailable' | 'ready'
 	>('idle');
 
-	const kmbStopsQuery = createQuery({
+	const kmbIndexQuery = createQuery({
 		staleTime: Infinity,
-		queryKey: ['kmb-stops'],
-		queryFn: () => getStops()
-	});
-
-	const kmbRouteStopsQuery = createQuery({
-		staleTime: Infinity,
-		queryKey: ['kmb-route-stops'],
-		queryFn: () => getRouteStops()
-	});
-
-	const kmbRoutesQuery = createQuery({
-		staleTime: Infinity,
-		queryKey: ['kmb-routes'],
-		queryFn: () => getKMBRoutes()
+		queryKey: getKmbStopIndexQueryKey(),
+		queryFn: () => getKmbStopIndex()
 	});
 
 	const ctbIndexQuery = createQuery({
@@ -54,13 +42,7 @@
 	});
 
 	const kmbStops = $derived(
-		$kmbStopsQuery.data?.data
-			? buildKmbIndexedStops(
-					$kmbStopsQuery.data.data,
-					$kmbRouteStopsQuery.data?.data ?? [],
-					$kmbRoutesQuery.data?.data ?? []
-				)
-			: []
+		$kmbIndexQuery.data ? expandKmbStops($kmbIndexQuery.data) : []
 	);
 
 	const ctbStops = $derived(
@@ -91,11 +73,11 @@
 	);
 
 	const isLoading = $derived(
-		($kmbStopsQuery.isLoading && !$kmbStopsQuery.data) ||
+		($kmbIndexQuery.isLoading && !$kmbIndexQuery.data) ||
 			($ctbIndexQuery.isLoading && !$ctbIndexQuery.data)
 	);
 	const isError = $derived(
-		($kmbStopsQuery.isError && !$kmbStopsQuery.data) ||
+		($kmbIndexQuery.isError && !$kmbIndexQuery.data) ||
 			($ctbIndexQuery.isError && !$ctbIndexQuery.data && kmbStops.length === 0)
 	);
 
@@ -124,9 +106,7 @@
 	}
 
 	function retry() {
-		if ($kmbStopsQuery.isError) $kmbStopsQuery.refetch();
-		if ($kmbRouteStopsQuery.isError) $kmbRouteStopsQuery.refetch();
-		if ($kmbRoutesQuery.isError) $kmbRoutesQuery.refetch();
+		if ($kmbIndexQuery.isError) $kmbIndexQuery.refetch();
 		if ($ctbIndexQuery.isError) $ctbIndexQuery.refetch();
 	}
 </script>

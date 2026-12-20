@@ -34,6 +34,18 @@ export const getStops = async () => {
 	return response.data;
 };
 
+export const getKmbStopIndexQueryKey = () => ['kmb-stop-index'] as const;
+
+export const getKmbStopIndex = async () => {
+	const response = await fetch('/kmb-stops.json');
+	if (!response.ok) {
+		throw new Error('Unable to load KMB stops');
+	}
+	return response.json() as Promise<
+		import('$lib/utils/stop-index').CtbStopIndexFile
+	>;
+};
+
 export const getRouteStopsQueryKey = () => ['kmb-route-stops'] as const;
 
 export const getRouteStops = async () => {

@@ -60,4 +60,21 @@ assertEqual(
 	'missing route has no dest'
 );
 
+const ctb969 = {
+	orig_tc: '天水圍市中心',
+	orig_en: 'Tin Shui Wai Town Centre',
+	dest_tc: '銅鑼灣 (摩頓台)',
+	dest_en: 'Causeway Bay (Moreton Terrace)'
+};
+assertEqual(
+	favoriteDirectionDest('CTB', 'inbound', ctb969)?.dest_tc,
+	'天水圍市中心',
+	'969 inbound dest is 天水圍市中心'
+);
+assertEqual(
+	favoriteDirectionDest('CTB', 'outbound', ctb969)?.dest_tc,
+	'銅鑼灣 (摩頓台)',
+	'969 outbound dest is 銅鑼灣'
+);
+
 console.log('favorite-destination.check ok');

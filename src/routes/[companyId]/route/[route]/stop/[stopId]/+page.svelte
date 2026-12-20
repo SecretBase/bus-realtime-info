@@ -6,7 +6,7 @@
 	import { createQuery } from '@tanstack/svelte-query';
 	import { getStop, getStopQueryKey } from '$lib/api/ctb';
 	import { getETA, getETAQueryKey } from '$lib/api/ctb';
-	import { getRoute, getRoutesQueryKey } from '$lib/api/ctb';
+	import { getRoute, getRouteStop, getRouteStopQueryKey, getRoutesQueryKey } from '$lib/api/ctb';
 	import type { Route } from '$lib/api/ctb/types';
 	import type { APIResponse } from '$lib/api/common/types';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
@@ -19,7 +19,13 @@
 		getBusFareTableQueryKey,
 		lookupBusFare
 	} from '$lib/fare';
-	import { getRoute as getKMBRoute } from '$lib/api/kmb';
+	import {
+		getSectionFareIndex,
+		getSectionFareIndexQueryKey,
+		lookupSectionFare,
+		sectionFareKey
+	} from '$lib/section-fare';
+	import { getRoute as getKMBRoute, getRouteStop as getKMBRouteStop } from '$lib/api/kmb';
 
 	import {
 		formatEtaMinutes,
@@ -162,6 +168,86 @@
 			fareEnds?.destEn
 		)
 	);
+	const fareDest = $derived(
+		fareEnds ? pickLocalizedText(fareEnds.destTc, fareEnds.destEn) : ''
+	);
+
+	const routeStopQuery = $derived(
+		createQuery({
+			queryKey: getRouteStopQueryKey({
+				companyId: 'CTB',
+				route,
+				direction
+			}).concat(companyId),
+			queryFn: async () => {
+				if (isCtb(companyId)) {
+					return getRouteStop({
+						companyId: 'CTB',
+						route,
+						direction
+					});
+				}
+				return getKMBRouteStop({
+					direction,
+					serviceType: '1',
+					route
+				});
+			}
+		})
+	);
+
+	const sectionFareQuery = createQuery({
+		queryKey: getSectionFareIndexQueryKey(),
+		staleTime: Infinity,
+		queryFn: getSectionFareIndex
+	});
+
+	let alightStopId = $state('');
+	$effect(() => {
+		void stopId;
+		void direction;
+		alightStopId = '';
+	});
+
+	const sectionEntry = $derived(
+		$sectionFareQuery.data?.[sectionFareKey(companyId, route, direction)]
+	);
+	const laterStops = $derived.by(() => {
+		const stops = ($routeStopQuery.data?.data ?? []) as { stop: string }[];
+		const currentIndex = stops.findIndex((item) => item.stop === stopId);
+		if (currentIndex < 0 || !sectionEntry) return [];
+		return stops.slice(currentIndex + 1).flatMap((item) => {
+			const idx = sectionEntry.s.indexOf(item.stop);
+			if (idx < 0) return [];
+			const price = lookupSectionFare(sectionEntry, stopId, item.stop);
+			if (price == null) return [];
+			return [
+				{
+					stop: item.stop,
+					name: pickLocalizedText(
+						sectionEntry.n[idx] ?? '',
+						sectionEntry.e[idx] ?? ''
+					),
+					price
+				}
+			];
+		});
+	});
+	const selectedAlight = $derived(
+		laterStops.find((stop) => stop.stop === alightStopId)
+	);
+	const shownFare = $derived(selectedAlight?.price ?? busFare?.adult);
+	const fareSubtitle = $derived.by(() => {
+		if (shownFare == null) return undefined;
+		if (selectedAlight) {
+			return `${m.fare_section()} · ${m.direction_to({
+				destination: selectedAlight.name
+			})}`;
+		}
+		return fareDest
+			? `${m.fare_full()} · ${m.direction_to({ destination: fareDest })}`
+			: m.fare_full();
+	});
 </script>
 
 <svelte:head>
@@ -259,13 +345,27 @@
 					loading={$fareTableQuery.isLoading}
 					error={$fareTableQuery.isError}
 					onretry={() => $fareTableQuery.refetch()}
-					adult={busFare?.adult}
-					subtitle={busFare
-						? `${m.fare_full()} · ${m.direction_to({
-								destination: pickLocalizedText(busFare.toTc, busFare.toEn)
-							})}`
-						: undefined}
-				/>
+					adult={shownFare}
+					subtitle={fareSubtitle}
+				>
+					{#if laterStops.length > 0}
+						<label class="mb-3 block">
+							<span class="sr-only">{m.fare_select_alight()}</span>
+							<select
+								class="bg-vesuvius-100 text-vesuvius-900 focus-visible:outline-vesuvius-700 w-full rounded-sm px-3 py-3 focus-visible:outline-2 focus-visible:outline-offset-2"
+								value={selectedAlight?.stop ?? ''}
+								onchange={(event) => {
+									alightStopId = event.currentTarget.value;
+								}}
+							>
+								<option value="">{m.fare_select_alight()}</option>
+								{#each laterStops as stop (stop.stop)}
+									<option value={stop.stop}>{stop.name}</option>
+								{/each}
+							</select>
+						</label>
+					{/if}
+				</FareCard>
 			</div>
 		{/if}
 
