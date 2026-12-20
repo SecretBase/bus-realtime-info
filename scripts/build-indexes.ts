@@ -535,20 +535,35 @@ async function buildSectionFares(
 	console.log('section fare records', count, 'keys', Object.keys(index).length);
 }
 
+const INDEX_FILES = [
+	'lrt-stations.json',
+	'kmb-stops.json',
+	'headway.json',
+	'route-places.json',
+	'bus-section-fares.json'
+] as const;
+
 mkdirSync(STATIC, { recursive: true });
-console.log('building indexes');
-await buildLrt();
-const kmb = await buildKmbIndex();
-const ctb = loadCtbOpStops();
-const tdRoutes = parseRouteBus(
-	await readCachedOrFetch(ROUTE_XML, 'ROUTE_BUS.xml')
-);
-const rstops = parseRstop(await readCachedOrFetch(RSTOP_XML, 'RSTOP_BUS.xml'));
-const mapped = await buildHeadwayAndPlaces(
-	tdRoutes,
-	rstops,
-	kmb.byRouteBound,
-	ctb.byRouteBound
-);
-await buildSectionFares(mapped);
-console.log('indexes done');
+if (
+	!process.env.FORCE_INDEXES &&
+	INDEX_FILES.every((file) => existsSync(join(STATIC, file)))
+) {
+	console.log('indexes already present; skip (FORCE_INDEXES=1 to rebuild)');
+} else {
+	console.log('building indexes');
+	await buildLrt();
+	const kmb = await buildKmbIndex();
+	const ctb = loadCtbOpStops();
+	const tdRoutes = parseRouteBus(
+		await readCachedOrFetch(ROUTE_XML, 'ROUTE_BUS.xml')
+	);
+	const rstops = parseRstop(await readCachedOrFetch(RSTOP_XML, 'RSTOP_BUS.xml'));
+	const mapped = await buildHeadwayAndPlaces(
+		tdRoutes,
+		rstops,
+		kmb.byRouteBound,
+		ctb.byRouteBound
+	);
+	await buildSectionFares(mapped);
+	console.log('indexes done');
+}
