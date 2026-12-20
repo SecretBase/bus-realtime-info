@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { getRoutes, getRoutesQueryKey } from '$lib/api/ctb';
 	import { getRoutes as getKMBRoutes } from '$lib/api/kmb';
-	import type { OperatorId, Route as CTBRoute } from '$lib/api/ctb/types';
+	import type { OperatorId } from '$lib/api/ctb/types';
 	import type { Route as KMBRoute } from '$lib/api/kmb/types';
 	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import Button from '$lib/components/Button.svelte';
@@ -16,6 +16,17 @@
 	} from '$lib/fare';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
+	import { browser } from '$app/environment';
+	import {
+		HOMEPAGE_CTB_ROUTES_KEY,
+		HOMEPAGE_KMB_ROUTES_KEY,
+		pickSuccessfulRoutes,
+		readCachedRoutes,
+		showRouteLoadError,
+		showRouteLoadSkeleton,
+		writeCachedRoutes,
+		type CachedHomepageRoute
+	} from '$lib/stores/homepage-routes';
 	import { getDestination, getOrigin } from '$lib/utils/localized';
 	import { createQuery } from '@tanstack/svelte-query';
 	import { createVirtualizer } from '@tanstack/svelte-virtual';
@@ -27,8 +38,14 @@
 		outboundDest: string;
 	};
 
+	function inboundKmbRoutes(data: KMBRoute[] | undefined) {
+		return data
+			?.filter((i) => i.bound === 'I')
+			.map((i) => ({ ...i, co: 'KMB' as const }));
+	}
+
 	function toRouteListItem(
-		route: (CTBRoute | KMBRoute) & { co: OperatorId }
+		route: CachedHomepageRoute & { co?: string }
 	): RouteListItem {
 		if (route.co === 'KMB') {
 			return {
@@ -40,7 +57,7 @@
 		}
 
 		return {
-			co: route.co,
+			co: 'CTB',
 			route: route.route,
 			inboundDest: getOrigin(route),
 			outboundDest: getDestination(route)
@@ -70,12 +87,35 @@
 
 	let routeFilter = $state('');
 
-	const ctbRoutes = $derived($ctbQuery.data?.data ?? []);
-	const kmbRoutes = $derived(
-		$kmbQuery.data?.data
-			.filter((i) => i.bound === 'I')
-			.map((i) => ({ ...i, co: 'KMB' as const })) ?? []
+	const cachedCtbRoutes = browser
+		? readCachedRoutes(HOMEPAGE_CTB_ROUTES_KEY)
+		: null;
+	const cachedKmbRoutes = browser
+		? readCachedRoutes(HOMEPAGE_KMB_ROUTES_KEY)
+		: null;
+
+	const ctbRoutes = $derived(
+		pickSuccessfulRoutes<CachedHomepageRoute>(
+			$ctbQuery.data?.data,
+			cachedCtbRoutes
+		)
 	);
+	const kmbRoutes = $derived(
+		pickSuccessfulRoutes<CachedHomepageRoute & { co: 'KMB' }>(
+			inboundKmbRoutes($kmbQuery.data?.data),
+			cachedKmbRoutes?.map((route) => ({ ...route, co: 'KMB' as const }))
+		)
+	);
+
+	$effect(() => {
+		writeCachedRoutes(HOMEPAGE_CTB_ROUTES_KEY, $ctbQuery.data?.data);
+	});
+	$effect(() => {
+		writeCachedRoutes(
+			HOMEPAGE_KMB_ROUTES_KEY,
+			inboundKmbRoutes($kmbQuery.data?.data)
+		);
+	});
 
 	const routes = $derived(
 		[...kmbRoutes, ...ctbRoutes].map(toRouteListItem).filter((route) => {
@@ -102,10 +142,7 @@
 
 	const isLoading = $derived($ctbQuery.isLoading || $kmbQuery.isLoading);
 	const hasError = $derived($ctbQuery.isError || $kmbQuery.isError);
-	const hasData = $derived(
-		($ctbQuery.data?.data && $ctbQuery.data.data.length > 0) ||
-			($kmbQuery.data?.data && $kmbQuery.data.data.length > 0)
-	);
+	const hasData = $derived(ctbRoutes.length > 0 || kmbRoutes.length > 0);
 
 	function retry() {
 		if ($ctbQuery.isError) $ctbQuery.refetch();
@@ -133,9 +170,9 @@
 		class="no-scroll-bar h-full min-h-0 overflow-y-auto"
 		bind:this={scrollElement}
 	>
-		{#if isLoading && !hasData}
+		{#if showRouteLoadSkeleton(isLoading, hasData)}
 			<LoadingSkeleton />
-		{:else if hasError}
+		{:else if showRouteLoadError(hasError, hasData)}
 			<div class="rounded-xl bg-white p-6 text-center shadow-md">
 				<p class="text-vesuvius-900">{m.routes_load_error()}</p>
 				<Button
