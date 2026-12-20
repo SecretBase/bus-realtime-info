@@ -7,7 +7,7 @@
 	} from '$lib/api/mtr/lrt-data';
 	import Button from '$lib/components/Button.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
-	import LrtBadge from '$lib/components/LrtBadge.svelte';
+	import TransportModeSwitch from '$lib/components/TransportModeSwitch.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import { createQuery } from '@tanstack/svelte-query';
@@ -34,19 +34,13 @@
 <div
 	class="routes-filter-grid grid h-full w-full max-w-md justify-center gap-4 px-4 py-4"
 >
-	<div class="w-full">
-		<a href={localizeHref('/mtr')}>
-			<h1
-				class="mb-4 flex w-full items-center justify-center gap-2 rounded-xl bg-white px-6 py-4 text-2xl shadow-md"
-			>
-				<LrtBadge />
-			</h1>
-		</a>
+	<div class="grid w-full gap-2">
+		<TransportModeSwitch />
 		<input
 			type="text"
 			placeholder={m.lrt_filter_placeholder()}
 			bind:value={filter}
-			class="bg-vesuvius-700 mb-4 w-full rounded-xl border-b p-4 text-center text-white placeholder:text-white"
+			class="bg-vesuvius-700 w-full rounded-xl border-b p-4 text-center text-white placeholder:text-white"
 		/>
 	</div>
 

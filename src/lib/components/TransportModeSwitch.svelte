@@ -3,9 +3,11 @@
 	import { page } from '$app/stores';
 	import Button from './Button.svelte';
 	import * as m from '$lib/paraglide/messages.js';
-	import { localizeHref } from '$lib/paraglide/runtime';
+	import { deLocalizeUrl, localizeHref } from '$lib/paraglide/runtime';
 
-	const isMtr = $derived($page.url.pathname.startsWith('/mtr'));
+	const path = $derived(deLocalizeUrl($page.url).pathname);
+	const isLrt = $derived(path.startsWith('/mtr/lrt'));
+	const isMtr = $derived(path.startsWith('/mtr') && !isLrt);
 </script>
 
 <div
@@ -15,16 +17,23 @@
 >
 	<Button
 		type="button"
-		class="px-4 py-3"
-		variant={isMtr ? 'secondary' : 'primary'}
-		aria-current={!isMtr ? 'page' : undefined}
+		class="min-w-0 px-2 py-3"
+		variant={!isMtr && !isLrt ? 'primary' : 'secondary'}
+		aria-current={!isMtr && !isLrt ? 'page' : undefined}
 		onclick={() => goto(localizeHref('/'))}>{m.mode_bus()}</Button
 	>
 	<Button
 		type="button"
-		class="px-4 py-3"
+		class="min-w-0 px-2 py-3"
 		variant={isMtr ? 'primary' : 'secondary'}
 		aria-current={isMtr ? 'page' : undefined}
 		onclick={() => goto(localizeHref('/mtr'))}>{m.mode_mtr()}</Button
+	>
+	<Button
+		type="button"
+		class="min-w-0 px-2 py-3"
+		variant={isLrt ? 'primary' : 'secondary'}
+		aria-current={isLrt ? 'page' : undefined}
+		onclick={() => goto(localizeHref('/mtr/lrt'))}>{m.lrt()}</Button
 	>
 </div>
