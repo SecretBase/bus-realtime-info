@@ -52,7 +52,13 @@ registerRoute(
 );
 
 registerRoute(
-	({ url }) => url.pathname === '/ctb-stops.json',
+	({ url }) =>
+		url.pathname === '/ctb-stops.json' ||
+		url.pathname === '/kmb-stops.json' ||
+		url.pathname === '/lrt-stations.json' ||
+		url.pathname === '/headway.json' ||
+		url.pathname === '/route-places.json' ||
+		url.pathname === '/bus-section-fares.json',
 	new StaleWhileRevalidate({
 		cacheName: 'api-cache',
 		plugins: [new CacheableResponsePlugin({ statuses: [200] })]

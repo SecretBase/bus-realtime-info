@@ -19,7 +19,9 @@
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
 	import LoadingSpinner from '$lib/components/LoadingSpinner.svelte';
 	import RouteHeader from '$lib/components/RouteHeader.svelte';
+	import ServiceHoursCard from '$lib/components/ServiceHoursCard.svelte';
 	import Stop from '$lib/components/StopListItem.svelte';
+	import TrafficNewsCard from '$lib/components/TrafficNewsCard.svelte';
 	import {
 		FARE_STALE_MS,
 		fareDirectionEnds,
@@ -27,6 +29,20 @@
 		getBusFareTableQueryKey,
 		lookupBusFare
 	} from '$lib/fare';
+	import {
+		getHeadwayIndex,
+		getHeadwayIndexQueryKey,
+		lookupHeadway
+	} from '$lib/headway';
+	import {
+		getRoutePlaces,
+		getRoutePlacesQueryKey,
+		getTrafficNews,
+		getTrafficNewsQueryKey,
+		placesKey,
+		relatedTrafficNews,
+		tokensFromPlaceName
+	} from '$lib/traffic-news';
 	import * as m from '$lib/paraglide/messages.js';
 	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
 	import {
@@ -117,6 +133,24 @@
 		queryFn: getBusFareTable
 	});
 
+	const headwayQuery = createQuery({
+		queryKey: getHeadwayIndexQueryKey(),
+		staleTime: Infinity,
+		queryFn: getHeadwayIndex
+	});
+
+	const trafficNewsQuery = createQuery({
+		queryKey: getTrafficNewsQueryKey(),
+		staleTime: 60_000,
+		queryFn: getTrafficNews
+	});
+
+	const routePlacesQuery = createQuery({
+		queryKey: getRoutePlacesQueryKey(),
+		staleTime: Infinity,
+		queryFn: getRoutePlaces
+	});
+
 	const fareEnds = $derived(
 		$routeQuery.data?.data
 			? fareDirectionEnds(companyId, direction, $routeQuery.data.data)
@@ -130,6 +164,28 @@
 			fareEnds?.destTc,
 			fareEnds?.destEn
 		)
+	);
+	const fareDest = $derived(
+		fareEnds ? pickLocalizedText(fareEnds.destTc, fareEnds.destEn) : ''
+	);
+	const serviceDays = $derived(
+		lookupHeadway($headwayQuery.data, companyId, route, direction)
+	);
+	const newsPlaces = $derived.by(() => {
+		const fromIndex =
+			$routePlacesQuery.data?.[placesKey(companyId, route, direction)] ?? [];
+		const live = $routeQuery.data?.data
+			? [
+					...tokensFromPlaceName($routeQuery.data.data.orig_tc),
+					...tokensFromPlaceName($routeQuery.data.data.orig_en),
+					...tokensFromPlaceName($routeQuery.data.data.dest_tc),
+					...tokensFromPlaceName($routeQuery.data.data.dest_en)
+				]
+			: [];
+		return [...new Set([...fromIndex, ...live])];
+	});
+	const relatedNews = $derived(
+		relatedTrafficNews($trafficNewsQuery.data, route, newsPlaces)
 	);
 </script>
 
@@ -187,11 +243,27 @@
 					error={$fareTableQuery.isError}
 					onretry={() => $fareTableQuery.refetch()}
 					adult={busFare?.adult}
-					subtitle={busFare
+					subtitle={busFare && fareDest
 						? `${m.fare_full()} · ${m.direction_to({
-								destination: pickLocalizedText(busFare.toTc, busFare.toEn)
+								destination: fareDest
 							})}`
 						: undefined}
+				/>
+			</div>
+			<div class="mt-4">
+				<ServiceHoursCard
+					loading={$headwayQuery.isLoading}
+					error={$headwayQuery.isError}
+					onretry={() => $headwayQuery.refetch()}
+					days={serviceDays}
+				/>
+			</div>
+			<div class="mt-4">
+				<TrafficNewsCard
+					loading={$trafficNewsQuery.isLoading}
+					error={$trafficNewsQuery.isError}
+					onretry={() => $trafficNewsQuery.refetch()}
+					incidents={relatedNews}
 				/>
 			</div>
 		</div>

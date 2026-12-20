@@ -68,10 +68,22 @@ function expandCtbStop(
 	};
 }
 
+export function expandStopIndex(
+	file: CtbStopIndexFile,
+	companyId: OperatorId
+): IndexedStop[] {
+	return Object.entries(file.stops).map(([stop, entry]) => {
+		const expanded = expandCtbStop(file, stop, entry);
+		return { ...expanded, companyId };
+	});
+}
+
 export function expandCtbStops(file: CtbStopIndexFile): IndexedStop[] {
-	return Object.entries(file.stops).map(([stop, entry]) =>
-		expandCtbStop(file, stop, entry)
-	);
+	return expandStopIndex(file, 'CTB');
+}
+
+export function expandKmbStops(file: CtbStopIndexFile): IndexedStop[] {
+	return expandStopIndex(file, 'KMB');
 }
 
 export function getCtbIndexedStop(

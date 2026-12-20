@@ -2,6 +2,7 @@ import {
 	boundToDirection,
 	buildKmbIndexedStops,
 	expandCtbStops,
+	expandKmbStops,
 	getCtbIndexedStop,
 	stopMatchesQuery,
 	type CtbStopIndexFile
@@ -111,5 +112,25 @@ assertEqual(estate?.routes.map((r) => `${r.route}:${r.direction}:${r.dest_tc}`),
 	'69M:outbound:天水圍市中心'
 ], 'KMB 天瑞邨 69M towards 天水圍市中心');
 assertEqual(estate?.routes.length, 1, 'duplicate service types collapsed');
+
+const kmbFile: CtbStopIndexFile = {
+	routes: {
+		'69M': {
+			O: ['天水圍市中心', 'TIN SHUI WAI TOWN CENTRE']
+		}
+	},
+	stops: {
+		C052B4D46E1F48EA: {
+			t: '天瑞邨',
+			e: 'TIN SHUI ESTATE',
+			a: 22.456,
+			o: 113.999,
+			r: [['69M', 'O']]
+		}
+	}
+};
+const fromFile = expandKmbStops(kmbFile);
+assertEqual(fromFile[0]?.companyId, 'KMB', 'expand KMB company');
+assertEqual(fromFile[0]?.routes[0]?.dest_tc, '天水圍市中心', 'KMB label dest');
 
 console.log('stop-index.check ok');
