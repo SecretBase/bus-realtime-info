@@ -30,14 +30,6 @@
 		queryFn: getLrtStations
 	});
 
-	const lrtLineMatch = $derived(
-		!query ||
-			'lrt'.includes(query) ||
-			m.lrt().toLowerCase().includes(query) ||
-			'light rail'.includes(query) ||
-			'輕鐵'.includes(trimmed)
-	);
-
 	const matchedLines = $derived(
 		mtrLineIds.filter((line) => {
 			if (!query) return true;
@@ -91,27 +83,12 @@
 	</div>
 
 	<div class="no-scroll-bar h-full min-h-0 overflow-y-auto">
-		{#if query && matchedLines.length === 0 && matchedStations.length === 0 && matchedLrtStations.length === 0 && !lrtLineMatch}
+		{#if query && matchedLines.length === 0 && matchedStations.length === 0 && matchedLrtStations.length === 0}
 			<div class="rounded-xl bg-white p-6 text-center shadow-md">
 				<p class="text-vesuvius-900">{m.no_matching_mtr()}</p>
 			</div>
 		{:else}
 			<ul class="grid gap-3">
-				{#if lrtLineMatch}
-					<li>
-						<a
-							href={localizeHref('/mtr/lrt')}
-							class="flex items-center gap-3 rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
-							data-sveltekit-preload-data="hover"
-						>
-							<LrtBadge />
-							<div class="min-w-0 flex-1">
-								<div class="text-vesuvius-900 font-bold">{m.lrt()}</div>
-								<div class="text-vesuvius-700 truncate text-sm">LRT</div>
-							</div>
-						</a>
-					</li>
-				{/if}
 				{#each matchedLines as line (line)}
 					<li>
 						<a
