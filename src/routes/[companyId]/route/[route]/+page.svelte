@@ -201,20 +201,33 @@
 	const otherDirection = $derived(
 		direction === 'inbound' ? 'outbound' : 'inbound'
 	);
+	const otherKmbServices = $derived(
+		isCtb(companyId)
+			? []
+			: kmbServicesFor(
+					$kmbRoutesQuery.data?.data as KmbRoute[] | undefined,
+					route,
+					otherDirection
+				)
+	);
 	const otherStopQuery = $derived(
 		createQuery<APIResponse<any, any>>({
+			enabled: isCtb(companyId),
 			queryKey: getRouteStopQueryKey({
 				companyId: 'CTB',
 				route,
 				direction: otherDirection
-			}).concat(companyId, serviceType),
+			}).concat(companyId),
 			queryFn: () => loadRouteStops(otherDirection)
 		})
 	);
+	// ponytail: KMB specials often have no matching serviceType on the other bound
 	const canToggleDirection = $derived(
-		!$otherStopQuery.isSuccess ||
-			(Array.isArray($otherStopQuery.data?.data) &&
-				$otherStopQuery.data.data.length > 0)
+		isCtb(companyId)
+			? !$otherStopQuery.isSuccess ||
+				(Array.isArray($otherStopQuery.data?.data) &&
+					$otherStopQuery.data.data.length > 0)
+			: !$kmbRoutesQuery.isSuccess || otherKmbServices.length > 0
 	);
 
 	const directionDest = $derived.by(() => {
