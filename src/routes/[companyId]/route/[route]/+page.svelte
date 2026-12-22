@@ -187,6 +187,9 @@
 	const relatedNews = $derived(
 		relatedTrafficNews($trafficNewsQuery.data, route, newsPlaces)
 	);
+
+	// ponytail: local tab state; URL persistence if shareable deep links matter
+	let infoTab = $state<'fare' | 'hours' | 'news'>('fare');
 </script>
 
 <svelte:head>
@@ -238,33 +241,64 @@
 				>
 			</div>
 			<div class="mt-4">
-				<FareCard
-					loading={$fareTableQuery.isLoading}
-					error={$fareTableQuery.isError}
-					onretry={() => $fareTableQuery.refetch()}
-					adult={busFare?.adult}
-					subtitle={busFare && fareDest
-						? `${m.fare_full()} · ${m.direction_to({
-								destination: fareDest
-							})}`
-						: undefined}
-				/>
-			</div>
-			<div class="mt-4">
-				<ServiceHoursCard
-					loading={$headwayQuery.isLoading}
-					error={$headwayQuery.isError}
-					onretry={() => $headwayQuery.refetch()}
-					days={serviceDays}
-				/>
-			</div>
-			<div class="mt-4">
-				<TrafficNewsCard
-					loading={$trafficNewsQuery.isLoading}
-					error={$trafficNewsQuery.isError}
-					onretry={() => $trafficNewsQuery.refetch()}
-					incidents={relatedNews}
-				/>
+				<div class="grid w-full auto-cols-fr grid-flow-col gap-2">
+					<Button
+						type="button"
+						class="min-w-0 px-2 py-3 text-sm leading-tight"
+						variant={infoTab === 'fare' ? 'primary' : 'secondary'}
+						aria-pressed={infoTab === 'fare'}
+						onclick={() => {
+							infoTab = 'fare';
+						}}>{m.fare()}</Button
+					>
+					<Button
+						type="button"
+						class="min-w-0 px-2 py-3 text-sm leading-tight"
+						variant={infoTab === 'hours' ? 'primary' : 'secondary'}
+						aria-pressed={infoTab === 'hours'}
+						onclick={() => {
+							infoTab = 'hours';
+						}}>{m.service_hours()}</Button
+					>
+					<Button
+						type="button"
+						class="min-w-0 px-2 py-3 text-sm leading-tight"
+						variant={infoTab === 'news' ? 'primary' : 'secondary'}
+						aria-pressed={infoTab === 'news'}
+						onclick={() => {
+							infoTab = 'news';
+						}}>{m.traffic_news()}</Button
+					>
+				</div>
+				<div class="mt-4">
+					{#if infoTab === 'fare'}
+						<FareCard
+							loading={$fareTableQuery.isLoading}
+							error={$fareTableQuery.isError}
+							onretry={() => $fareTableQuery.refetch()}
+							adult={busFare?.adult}
+							subtitle={busFare && fareDest
+								? `${m.fare_full()} · ${m.direction_to({
+										destination: fareDest
+									})}`
+								: undefined}
+						/>
+					{:else if infoTab === 'hours'}
+						<ServiceHoursCard
+							loading={$headwayQuery.isLoading}
+							error={$headwayQuery.isError}
+							onretry={() => $headwayQuery.refetch()}
+							days={serviceDays}
+						/>
+					{:else}
+						<TrafficNewsCard
+							loading={$trafficNewsQuery.isLoading}
+							error={$trafficNewsQuery.isError}
+							onretry={() => $trafficNewsQuery.refetch()}
+							incidents={relatedNews}
+						/>
+					{/if}
+				</div>
 			</div>
 		</div>
 	{/if}
