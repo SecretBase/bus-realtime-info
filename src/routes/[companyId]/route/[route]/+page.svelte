@@ -79,6 +79,31 @@
 		});
 	}
 
+	function toggleDirection() {
+		setDirection(direction === 'inbound' ? 'outbound' : 'inbound');
+	}
+
+	async function loadRouteStops(dir: Direction) {
+		if (isCtb(companyId)) {
+			return getRouteStop({
+				companyId: 'CTB',
+				route,
+				direction: dir
+			});
+		}
+
+		const response = await getKMBRouteStop({
+			direction: dir,
+			serviceType: '1',
+			route
+		});
+
+		return {
+			...response,
+			data: response.data
+		} as APIResponse<any, any>;
+	}
+
 	const routeQuery = $derived(
 		createQuery<APIResponse<Route, 'RouteList' | 'Route'>>({
 			queryKey: getRoutesQueryKey({
@@ -104,28 +129,39 @@
 				route,
 				direction
 			}).concat(companyId),
-			queryFn: async () => {
-				if (isCtb(companyId)) {
-					return getRouteStop({
-						companyId: 'CTB',
-						route,
-						direction
-					});
-				}
-
-				const response = await getKMBRouteStop({
-					direction,
-					serviceType: '1',
-					route
-				});
-
-				return {
-					...response,
-					data: response.data
-				} as APIResponse<any, any>;
-			}
+			queryFn: () => loadRouteStops(direction)
 		})
 	);
+
+	const otherDirection = $derived(
+		direction === 'inbound' ? 'outbound' : 'inbound'
+	);
+	const otherStopQuery = $derived(
+		createQuery<APIResponse<any, any>>({
+			queryKey: getRouteStopQueryKey({
+				companyId: 'CTB',
+				route,
+				direction: otherDirection
+			}).concat(companyId),
+			queryFn: () => loadRouteStops(otherDirection)
+		})
+	);
+	const canToggleDirection = $derived(
+		!$otherStopQuery.isSuccess ||
+			(Array.isArray($otherStopQuery.data?.data) &&
+				$otherStopQuery.data.data.length > 0)
+	);
+
+	const directionDest = $derived.by(() => {
+		const data = $routeQuery.data?.data;
+		if (!data) return '';
+		if (isCtb(companyId)) {
+			return direction === 'inbound'
+				? getOrigin(data)
+				: getDestination(data);
+		}
+		return getDestination(data);
+	});
 
 	const fareTableQuery = createQuery({
 		queryKey: getBusFareTableQueryKey(),
@@ -216,30 +252,36 @@
 				{direction}
 			/>
 
-			<div class="grid w-full auto-cols-fr grid-flow-col gap-2">
-				<Button
-					type="button"
-					class="px-6 py-4"
-					variant={direction === 'inbound' ? 'primary' : 'secondary'}
-					onclick={() => setDirection('inbound')}
-					>{m.direction_to({
-						destination: isCtb(companyId)
-							? getOrigin($routeQuery.data.data)
-							: getDestination($routeQuery.data.data)
-					})}</Button
-				>
-				<Button
-					type="button"
-					class="px-6 py-4"
-					variant={direction === 'outbound' ? 'primary' : 'secondary'}
-					onclick={() => setDirection('outbound')}
-					>{m.direction_to({
-						destination: isCtb(companyId)
-							? getDestination($routeQuery.data.data)
-							: getOrigin($routeQuery.data.data)
-					})}</Button
-				>
-			</div>
+			<Button
+				type="button"
+				class="flex w-full items-center justify-center gap-2 px-6 py-4"
+				variant="primary"
+				aria-label={canToggleDirection
+					? `${m.reverse_stations()}, ${m.direction_to({
+							destination: directionDest
+						})}`
+					: undefined}
+				onclick={canToggleDirection ? toggleDirection : undefined}
+			>
+				{#if canToggleDirection}
+					<svg
+						xmlns="http://www.w3.org/2000/svg"
+						fill="none"
+						viewBox="0 0 24 24"
+						stroke-width="1.5"
+						stroke="currentColor"
+						class="h-5 w-5 shrink-0"
+						aria-hidden="true"
+					>
+						<path
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							d="M7.5 21 3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5"
+						/>
+					</svg>
+				{/if}
+				{m.direction_to({ destination: directionDest })}
+			</Button>
 			<div class="mt-4 grid w-full auto-cols-fr grid-flow-col gap-2">
 				<Button
 					type="button"
