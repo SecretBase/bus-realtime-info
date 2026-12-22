@@ -115,5 +115,7 @@
 	"fare_select_alight": "選擇落車站（分段車資）",
 	"traffic_news": "特別交通消息",
 	"traffic_news_none": "現時沒有與此路線相關的特別交通消息",
-	"traffic_news_error": "無法載入特別交通消息"
+	"traffic_news_error": "無法載入特別交通消息",
+	"tab_arrivals": "到站時間",
+	"tab_other": "其他資料"
 }
