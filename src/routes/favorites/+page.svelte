@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FavoriteCard from '$lib/components/FavoriteCard.svelte';
+	import LrtFavoriteCard from '$lib/components/LrtFavoriteCard.svelte';
 	import MtrFavoriteCard from '$lib/components/MtrFavoriteCard.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import {
@@ -9,10 +10,18 @@
 		type FavoriteSortMode,
 		type FavoriteStop
 	} from '$lib/stores/favorites';
+	import {
+		launchPage,
+		resolveLaunchPage,
+		type LaunchPage
+	} from '$lib/stores/launch-page';
 	import type { Direction } from '$lib/api/ctb/types';
+	import { getLrtStations, getLrtStationsQueryKey } from '$lib/api/mtr/lrt';
+	import { findLrtStation, lrtStationMatches } from '$lib/api/mtr/lrt-data';
 	import { getMtrLineName, getMtrStationName } from '$lib/api/mtr/data';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		favoriteKey,
 		moveFavorite,
@@ -36,12 +45,28 @@
 
 	const sortMode = $derived(resolveFavoriteSortMode($favoriteSortMode));
 	const customMode = $derived(sortMode === 'custom');
+	const launch = $derived(resolveLaunchPage($launchPage));
+
+	const lrtStationsQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: getLrtStationsQueryKey(),
+		queryFn: getLrtStations
+	});
 
 	const stops = $derived.by(() => {
 		const query = filterString.trim().toLowerCase();
 		const filtered = $favorites.stops.filter((stop) => {
 			if (!query) return true;
 			if (stop.routeId.toLowerCase().startsWith(query)) return true;
+			if (stop.companyId === 'LRT') {
+				const station = findLrtStation(
+					$lrtStationsQuery.data ?? [],
+					stop.stopId
+				);
+				return station
+					? lrtStationMatches(station, filterString)
+					: stop.stopId.toLowerCase().includes(query);
+			}
 			if (stop.companyId !== 'MTR') return false;
 			return (
 				getMtrStationName(stop.stopId).toLowerCase().includes(query) ||
@@ -50,6 +75,10 @@
 		});
 		return sortFavorites(filtered, sortMode);
 	});
+
+	function setLaunchPage(page: LaunchPage) {
+		launchPage.set(page);
+	}
 
 	function setSortMode(mode: FavoriteSortMode) {
 		favoriteSortMode.set(mode);
@@ -185,21 +214,21 @@
 			>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'recent' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'recent'}
 					onclick={() => setSortMode('recent')}>{m.sort_recent()}</Button
 				>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'route' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'route'}
 					onclick={() => setSortMode('route')}>{m.sort_route()}</Button
 				>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'custom' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'custom'}
 					onclick={() => setSortMode('custom')}>{m.sort_custom()}</Button
@@ -288,6 +317,14 @@
 									onTogglePin={customMode ? () => togglePin(stop) : undefined}
 									dragHandle={customMode ? dragHandle : undefined}
 								/>
+							{:else if stop.companyId === 'LRT'}
+								<LrtFavoriteCard
+									stationId={stop.stopId}
+									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
+								/>
 							{:else}
 								<FavoriteCard
 									stopId={stop.stopId}
@@ -305,5 +342,29 @@
 				{/each}
 			</ul>
 		{/if}
+		<div
+			class="text-vesuvius-600 mt-4 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 px-1 text-xs"
+			role="group"
+			aria-label={m.launch_setting_label()}
+		>
+			<span>{m.launch_setting_label()}</span>
+			<button
+				type="button"
+				class="rounded-sm px-1 py-0.5 {launch === 'home'
+					? 'text-vesuvius-900 font-medium'
+					: 'text-vesuvius-500'}"
+				aria-pressed={launch === 'home'}
+				onclick={() => setLaunchPage('home')}>{m.launch_home()}</button
+			>
+			<span class="text-vesuvius-400" aria-hidden="true">/</span>
+			<button
+				type="button"
+				class="rounded-sm px-1 py-0.5 {launch === 'favorites'
+					? 'text-vesuvius-900 font-medium'
+					: 'text-vesuvius-500'}"
+				aria-pressed={launch === 'favorites'}
+				onclick={() => setLaunchPage('favorites')}>{m.launch_favorites()}</button
+			>
+		</div>
 	</div>
 </div>

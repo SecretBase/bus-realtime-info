@@ -43,6 +43,10 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
 	import {
+		matchesKmbServiceType,
+		parseKmbServiceType
+	} from '$lib/utils/kmb-service';
+	import {
 		lastRouteDirections,
 		resolveRouteDirection,
 		routeDirectionKey
@@ -63,13 +67,21 @@
 			$lastRouteDirections[routeDirectionKey(companyId, route)]
 		)
 	);
+	const serviceType = $derived(
+		parseKmbServiceType($page.url.searchParams.get('serviceType'))
+	);
+	const kmbServiceFilter = $derived(
+		!isCtb(companyId) && $page.url.searchParams.has('serviceType')
+			? serviceType
+			: undefined
+	);
 
 	const routeQuery = $derived(
 		createQuery<APIResponse<Route, 'Route' | 'RouteList'>>({
 			queryKey: getRoutesQueryKey({
 				companyId: 'CTB',
 				route
-			}).concat(companyId, direction),
+			}).concat(companyId, direction, serviceType),
 			queryFn: () => {
 				return isCtb(companyId)
 					? getRoute({
@@ -79,7 +91,7 @@
 					: (getKMBRoute({
 							direction,
 							route,
-							serviceType: '1'
+							serviceType
 						}) as unknown as Promise<
 							APIResponse<Route, 'Route' | 'RouteList'>
 						>);
@@ -103,7 +115,8 @@
 					stopId,
 					route
 				}),
-				direction
+				direction,
+				kmbServiceFilter ?? 'all'
 			],
 			refetchInterval: REFETCH_EVERY_TEN_SECONDS,
 			queryFn: async () => {
@@ -124,8 +137,15 @@
 				return {
 					...response,
 					data: response.data.filter(
-						(eta: { route: string; dir: string }) =>
-							eta.route === route && eta.dir === dir
+						(eta: {
+							route: string;
+							dir: string;
+							service_type?: number | string;
+						}) =>
+							eta.route === route &&
+							eta.dir === dir &&
+							(!kmbServiceFilter ||
+								matchesKmbServiceType(eta.service_type, kmbServiceFilter))
 					)
 				};
 			}
@@ -178,7 +198,7 @@
 				companyId: 'CTB',
 				route,
 				direction
-			}).concat(companyId),
+			}).concat(companyId, serviceType),
 			queryFn: async () => {
 				if (isCtb(companyId)) {
 					return getRouteStop({
@@ -189,7 +209,7 @@
 				}
 				return getKMBRouteStop({
 					direction,
-					serviceType: '1',
+					serviceType,
 					route
 				});
 			}

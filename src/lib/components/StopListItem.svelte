@@ -19,6 +19,7 @@
 		sortEta
 	} from '$lib/utils/eta';
 	import { companyFromParam, isCtb } from '$lib/utils/company';
+	import { matchesKmbServiceType } from '$lib/utils/kmb-service';
 	import { getStopName } from '$lib/utils/localized';
 	import { REFETCH_EVERY_TEN_SECONDS } from '$lib/constants';
 
@@ -28,7 +29,8 @@
 		route,
 		showRouteNumber = false,
 		direction,
-		maxEtas = 1
+		maxEtas = 1,
+		serviceType
 	} = $props<{
 		stopId: string;
 		companyId: OperatorId;
@@ -36,6 +38,7 @@
 		showRouteNumber?: boolean;
 		direction?: Direction;
 		maxEtas?: number;
+		serviceType?: string;
 	}>();
 
 	const operatorId = $derived(companyFromParam(companyId));
@@ -56,7 +59,8 @@
 					stopId,
 					route
 				}),
-				direction ?? 'all'
+				direction ?? 'all',
+				serviceType ?? 'all'
 			],
 			refetchInterval: REFETCH_EVERY_TEN_SECONDS,
 			queryFn: async () => {
@@ -82,6 +86,11 @@
 					const dir = direction === 'inbound' ? 'I' : 'O';
 					data = data.filter((eta: { dir: string }) => eta.dir === dir);
 				}
+				if (serviceType) {
+					data = data.filter((eta: { service_type?: number | string }) =>
+						matchesKmbServiceType(eta.service_type, serviceType)
+					);
+				}
 				return { ...response, data };
 			}
 		})
@@ -97,7 +106,13 @@
 {:else if $etaQuery.isSuccess && $stopQuery.isSuccess}
 	<a
 		href={localizeHref(
-			`/${operatorId}/route/${route}/stop/${stopId}${direction ? `?direction=${direction}` : ''}`
+			`/${operatorId}/route/${route}/stop/${stopId}${
+				direction
+					? `?direction=${direction}${
+							serviceType ? `&serviceType=${serviceType}` : ''
+						}`
+					: ''
+			}`
 		)}
 		style:--tag={`stop-item-${stopId}`}
 		class={`flex rounded-lg bg-white p-2 shadow-md hover:shadow-lg ${

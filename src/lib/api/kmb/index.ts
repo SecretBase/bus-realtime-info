@@ -66,7 +66,7 @@ export const getStop = async (params: GetStopParams) => {
 type GetRouteStopParams = {
 	route: string;
 	direction: Direction;
-	serviceType: '1';
+	serviceType: string;
 };
 
 export const getRouteStop = async (params: GetRouteStopParams) => {

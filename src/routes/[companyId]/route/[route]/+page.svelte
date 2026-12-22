@@ -12,8 +12,10 @@
 	import type { Direction, Route } from '$lib/api/ctb/types';
 	import {
 		getRoute as getKMBRoute,
+		getRoutes as getKMBRoutes,
 		getRouteStop as getKMBRouteStop
 	} from '$lib/api/kmb';
+	import type { Route as KmbRoute } from '$lib/api/kmb/types';
 	import Button from '$lib/components/Button.svelte';
 	import FareCard from '$lib/components/FareCard.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
@@ -46,6 +48,10 @@
 	import * as m from '$lib/paraglide/messages.js';
 	import { companyFromParam, getCompanyName, isCtb } from '$lib/utils/company';
 	import {
+		kmbServicesFor,
+		resolveKmbServiceType
+	} from '$lib/utils/kmb-service';
+	import {
 		lastRouteDirections,
 		resolveRouteDirection,
 		routeDirectionKey
@@ -66,6 +72,32 @@
 		)
 	);
 
+	const kmbRoutesQuery = $derived(
+		createQuery({
+			staleTime: Infinity,
+			queryKey: ['kmb-routes'],
+			enabled: !isCtb(companyId),
+			queryFn: getKMBRoutes
+		})
+	);
+
+	const kmbServices = $derived(
+		isCtb(companyId)
+			? []
+			: kmbServicesFor(
+					$kmbRoutesQuery.data?.data as KmbRoute[] | undefined,
+					route,
+					direction
+				)
+	);
+	const serviceType = $derived(
+		isCtb(companyId)
+			? '1'
+			: resolveKmbServiceType(
+					$page.url.searchParams.get('serviceType'),
+					kmbServices.map((item) => item.service_type)
+				)
+	);
 	function setDirection(newDirection: Direction) {
 		lastRouteDirections.update((current) => ({
 			...current,
@@ -73,6 +105,19 @@
 		}));
 		const url = new URL($page.url);
 		url.searchParams.set('direction', newDirection);
+		const nextServices = isCtb(companyId)
+			? []
+			: kmbServicesFor(
+					$kmbRoutesQuery.data?.data as KmbRoute[] | undefined,
+					route,
+					newDirection
+				);
+		const nextType = resolveKmbServiceType(
+			serviceType,
+			nextServices.map((item) => item.service_type)
+		);
+		if (nextType === '1') url.searchParams.delete('serviceType');
+		else url.searchParams.set('serviceType', nextType);
 		goto(`${url.pathname}?${url.searchParams.toString()}`, {
 			replaceState: true,
 			keepFocus: true
@@ -81,6 +126,26 @@
 
 	function toggleDirection() {
 		setDirection(direction === 'inbound' ? 'outbound' : 'inbound');
+	}
+
+	function setServiceType(nextType: string) {
+		const url = new URL($page.url);
+		url.searchParams.set('direction', direction);
+		if (nextType === '1') url.searchParams.delete('serviceType');
+		else url.searchParams.set('serviceType', nextType);
+		goto(`${url.pathname}?${url.searchParams.toString()}`, {
+			replaceState: true,
+			keepFocus: true
+		});
+	}
+
+	function serviceLabel(item: KmbRoute) {
+		const origs = new Set(kmbServices.map((service) => service.orig_tc));
+		if (origs.size > 1) {
+			return m.service_from({ origin: getOrigin(item) });
+		}
+		if (item.service_type === '1') return m.service_normal();
+		return m.service_special({ type: item.service_type });
 	}
 
 	async function loadRouteStops(dir: Direction) {
@@ -94,7 +159,7 @@
 
 		const response = await getKMBRouteStop({
 			direction: dir,
-			serviceType: '1',
+			serviceType,
 			route
 		});
 
@@ -110,14 +175,14 @@
 				companyId: 'CTB',
 				route,
 				direction
-			}).concat(companyId),
+			}).concat(companyId, serviceType),
 			queryFn: () =>
 				isCtb(companyId)
 					? getRoute({ companyId: 'CTB', route })
 					: (getKMBRoute({
 							direction,
 							route,
-							serviceType: '1'
+							serviceType
 						}) as unknown as Promise<APIResponse<Route, 'RouteList' | 'Route'>>)
 		})
 	);
@@ -128,7 +193,7 @@
 				companyId: 'CTB',
 				route,
 				direction
-			}).concat(companyId),
+			}).concat(companyId, serviceType),
 			queryFn: () => loadRouteStops(direction)
 		})
 	);
@@ -142,7 +207,7 @@
 				companyId: 'CTB',
 				route,
 				direction: otherDirection
-			}).concat(companyId),
+			}).concat(companyId, serviceType),
 			queryFn: () => loadRouteStops(otherDirection)
 		})
 	);
@@ -282,6 +347,25 @@
 				{/if}
 				{m.direction_to({ destination: directionDest })}
 			</Button>
+			{#if kmbServices.length > 1}
+				<div class="mt-2">
+					<p class="text-vesuvius-600 mb-1 text-xs">{m.service_branch_label()}</p>
+					<div class="flex flex-wrap gap-1.5">
+						{#each kmbServices as item (item.service_type)}
+							<button
+								type="button"
+								class="rounded-full border px-3 py-1 text-xs {serviceType ===
+								item.service_type
+									? 'border-vesuvius-700 bg-vesuvius-800 text-white'
+									: 'border-vesuvius-200 bg-white text-vesuvius-800'}"
+								aria-pressed={serviceType === item.service_type}
+								onclick={() => setServiceType(item.service_type)}
+								>{serviceLabel(item)}</button
+							>
+						{/each}
+					</div>
+				</div>
+			{/if}
 			<div class="mt-4 grid w-full auto-cols-fr grid-flow-col gap-2">
 				<Button
 					type="button"
@@ -314,7 +398,14 @@
 				<ul class="no-scroll-bar h-full overflow-auto">
 					{#each $routeStopQuery.data.data as routeStop}
 						<li class="mb-4">
-							<Stop stopId={routeStop.stop} {companyId} {route} {direction} />
+							<Stop
+								stopId={routeStop.stop}
+								{companyId}
+								{route}
+								{direction}
+								serviceType={isCtb(companyId) ? undefined : serviceType}
+								maxEtas={2}
+							/>
 						</li>
 					{/each}
 				</ul>

@@ -12,7 +12,7 @@ export type Route = {
 	orig_sc: string;
 	orig_tc: string;
 	route: string;
-	service_type: '1';
+	service_type: string;
 };
 
 export type Stop = {
@@ -29,7 +29,7 @@ export type RouteStop = {
 	co: CompanyId;
 	route: string;
 	seq: number;
-	service_type: '1';
+	service_type: string;
 	stop: string;
 };
 
@@ -46,6 +46,6 @@ export type ETA = {
 	rmk_tc: string;
 	route: string;
 	seq: number;
-	service_type: 1;
+	service_type: number | string;
 	stop: string;
 };

@@ -5,6 +5,8 @@ import {
 	expandKmbStops,
 	getCtbIndexedStop,
 	stopMatchesQuery,
+	routesForQuery,
+	stopSearchRank,
 	type CtbStopIndexFile
 } from './stop-index';
 
@@ -57,6 +59,9 @@ assertEqual(inbound?.routes[0]?.direction, 'inbound', '001994 inbound');
 assertEqual(inbound?.routes[0]?.dest_tc, '天水圍市中心', '001994 dest');
 assertEqual(stopMatchesQuery(outbound!, '天瑞'), true, 'search 天瑞 matches');
 assertEqual(stopMatchesQuery(outbound!, 'tin shui'), true, 'en search matches');
+assertEqual(stopMatchesQuery(outbound!, '969'), true, 'search 969 matches stop');
+assertEqual(stopMatchesQuery(outbound!, '69M'), false, '969 stop is not 69M');
+assertEqual(stopMatchesQuery(outbound!, '88'), false, 'unrelated route does not match');
 assertEqual(
 	getCtbIndexedStop(file, '001991')?.routes[0]?.dest_tc,
 	'銅鑼灣 (摩頓台)',
@@ -112,6 +117,28 @@ assertEqual(estate?.routes.map((r) => `${r.route}:${r.direction}:${r.dest_tc}`),
 	'69M:outbound:天水圍市中心'
 ], 'KMB 天瑞邨 69M towards 天水圍市中心');
 assertEqual(estate?.routes.length, 1, 'duplicate service types collapsed');
+assertEqual(stopMatchesQuery(estate!, '69M'), true, 'search 69M matches KMB stop');
+assertEqual(stopMatchesQuery(estate!, '69m'), true, 'route search is case-insensitive');
+assertEqual(stopMatchesQuery(estate!, '969'), false, '69M stop is not 969');
+assertEqual(
+	routesForQuery(estate!, '69M')[0]?.route,
+	'69M',
+	'matched route is listed first'
+);
+assertEqual(stopSearchRank(estate!, '69M'), 0, 'route match ranks first');
+assertEqual(stopSearchRank(estate!, '天瑞'), 1, 'name match ranks after route');
+assertEqual(stopSearchRank(estate!, estate!.stop), 2, 'id-only match ranks last');
+assertEqual(
+	stopMatchesQuery(
+		{
+			...estate!,
+			stop: 'C052B4D46E1F4969'
+		},
+		'969'
+	),
+	false,
+	'hex stop id containing 969 is not a 969 route match'
+);
 
 const kmbFile: CtbStopIndexFile = {
 	routes: {

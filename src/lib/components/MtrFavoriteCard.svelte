@@ -173,13 +173,13 @@
 						{@const etaDate = parseMtrTime(train.time)}
 						{#if isArrivalMoreThanOneMinuteAway(etaDate)}
 							<span
-								class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm font-medium tabular-nums"
+								class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.75rem] rounded-full px-3 py-2 text-center text-base font-semibold tabular-nums"
 							>
 								{formatEtaMinutes(etaDate.getTime())}
 							</span>
 						{:else}
 							<span
-								class="bg-vesuvius-100 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm font-medium"
+								class="bg-vesuvius-100 inline-block min-w-[4.75rem] rounded-full px-3 py-2 text-center text-base font-semibold"
 							>
 								<span class="animate-pulse font-bold text-red-600"
 									>{m.arriving_soon()}</span

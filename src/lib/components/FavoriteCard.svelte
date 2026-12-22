@@ -243,13 +243,13 @@
 			{#each stopEtas ?? [] as eta}
 				{#if isArrivalMoreThanOneMinuteAway(eta.etaDate) && eta.eta !== null}
 					<span
-						class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base font-medium tabular-nums"
+						class="bg-vesuvius-100 text-vesuvius-900 inline-block min-w-[4.75rem] rounded-full px-3 py-2 text-center text-lg font-semibold tabular-nums"
 					>
 						{formatEtaMinutes(new Date(eta.eta).getTime())}
 					</span>
 				{:else if eta.eta !== null}
 					<span
-						class="bg-vesuvius-100 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-base font-medium"
+						class="bg-vesuvius-100 inline-block min-w-[4.75rem] rounded-full px-3 py-2 text-center text-lg font-semibold"
 					>
 						<span class="animate-pulse font-bold text-red-600"
 							>{m.arriving_soon()}</span
