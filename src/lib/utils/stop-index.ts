@@ -143,6 +143,17 @@ export function buildKmbIndexedStops(
 	}));
 }
 
+export function routesForQuery(stop: IndexedStop, query: string): StopRouteRef[] {
+	const lower = query.trim().toLowerCase();
+	if (!lower) return stop.routes;
+	const matched = stop.routes.filter((item) => item.route.toLowerCase() === lower);
+	if (matched.length === 0) return stop.routes;
+	return [
+		...matched,
+		...stop.routes.filter((item) => item.route.toLowerCase() !== lower)
+	];
+}
+
 export function stopMatchesQuery(stop: IndexedStop, query: string): boolean {
 	const trimmed = query.trim();
 	if (!trimmed) return false;

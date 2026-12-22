@@ -5,6 +5,7 @@ import {
 	expandKmbStops,
 	getCtbIndexedStop,
 	stopMatchesQuery,
+	routesForQuery,
 	type CtbStopIndexFile
 } from './stop-index';
 
@@ -118,6 +119,11 @@ assertEqual(estate?.routes.length, 1, 'duplicate service types collapsed');
 assertEqual(stopMatchesQuery(estate!, '69M'), true, 'search 69M matches KMB stop');
 assertEqual(stopMatchesQuery(estate!, '69m'), true, 'route search is case-insensitive');
 assertEqual(stopMatchesQuery(estate!, '969'), false, '69M stop is not 969');
+assertEqual(
+	routesForQuery(estate!, '69M')[0]?.route,
+	'69M',
+	'matched route is listed first'
+);
 
 const kmbFile: CtbStopIndexFile = {
 	routes: {

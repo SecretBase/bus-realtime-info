@@ -18,6 +18,7 @@
 		expandCtbStops,
 		expandKmbStops,
 		SEARCH_ROUTE_LIMIT,
+		routesForQuery,
 		stopMatchesQuery,
 		type IndexedStop
 	} from '$lib/utils/stop-index';
@@ -153,8 +154,9 @@
 </svelte:head>
 
 {#snippet routeLabels(stop: IndexedStop)}
-	{@const shown = stop.routes.slice(0, SEARCH_ROUTE_LIMIT)}
-	{@const extra = stop.routes.length - shown.length}
+	{@const ordered = routesForQuery(stop, searchFilter)}
+	{@const shown = ordered.slice(0, SEARCH_ROUTE_LIMIT)}
+	{@const extra = ordered.length - shown.length}
 	{#if shown.length > 0}
 		<div class="mt-1 flex flex-wrap gap-x-2 gap-y-1">
 			{#each shown as item}
