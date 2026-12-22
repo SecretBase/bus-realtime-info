@@ -281,7 +281,7 @@
 			<div class="grid w-full auto-cols-fr grid-flow-col gap-2">
 				<Button
 					type="button"
-					class="px-6 py-4"
+					class="px-3 py-2.5 text-sm"
 					variant={direction === 'inbound' ? 'primary' : 'secondary'}
 					onclick={() => setDirection('inbound')}
 					>{m.direction_to({
@@ -292,7 +292,7 @@
 				>
 				<Button
 					type="button"
-					class="px-6 py-4"
+					class="px-3 py-2.5 text-sm"
 					variant={direction === 'outbound' ? 'primary' : 'secondary'}
 					onclick={() => setDirection('outbound')}
 					>{m.direction_to({
@@ -303,60 +303,35 @@
 				>
 			</div>
 			{#if kmbServices.length > 1}
-				<div class="mt-2 flex flex-wrap gap-2">
-					{#each kmbServices as item (item.service_type)}
-						<Button
-							type="button"
-							class="px-4 py-3 text-sm"
-							variant={serviceType === item.service_type
-								? 'primary'
-								: 'secondary'}
-							onclick={() => setServiceType(item.service_type)}
-							>{serviceLabel(item)}</Button
-						>
-					{/each}
+				<div class="mt-2">
+					<p class="text-vesuvius-600 mb-1 text-xs">{m.service_branch_label()}</p>
+					<div class="flex flex-wrap gap-1.5">
+						{#each kmbServices as item (item.service_type)}
+							<button
+								type="button"
+								class="rounded-full border px-3 py-1 text-xs {serviceType ===
+								item.service_type
+									? 'border-vesuvius-700 bg-vesuvius-800 text-white'
+									: 'border-vesuvius-200 bg-white text-vesuvius-800'}"
+								aria-pressed={serviceType === item.service_type}
+								onclick={() => setServiceType(item.service_type)}
+								>{serviceLabel(item)}</button
+							>
+						{/each}
+					</div>
 				</div>
 			{/if}
-			<div class="mt-4">
-				<FareCard
-					loading={$fareTableQuery.isLoading}
-					error={$fareTableQuery.isError}
-					onretry={() => $fareTableQuery.refetch()}
-					adult={busFare?.adult}
-					subtitle={busFare && fareDest
-						? `${m.fare_full()} · ${m.direction_to({
-								destination: fareDest
-							})}`
-						: undefined}
-				/>
-			</div>
-			<div class="mt-4">
-				<ServiceHoursCard
-					loading={$headwayQuery.isLoading}
-					error={$headwayQuery.isError}
-					onretry={() => $headwayQuery.refetch()}
-					days={serviceDays}
-				/>
-			</div>
-			<div class="mt-4">
-				<TrafficNewsCard
-					loading={$trafficNewsQuery.isLoading}
-					error={$trafficNewsQuery.isError}
-					onretry={() => $trafficNewsQuery.refetch()}
-					incidents={relatedNews}
-				/>
-			</div>
 		</div>
 	{/if}
-	<div class="min-h-0 w-full">
+	<div class="no-scroll-bar min-h-0 w-full overflow-y-auto">
 		{#if $routeStopQuery.isLoading}
 			<LoadingSkeleton skeletonHeightClass="h-14" />
 		{:else if $routeStopQuery.isError}
 			<p>{m.error_occurred()}</p>
 		{:else if $routeStopQuery.isSuccess}
-			<ul class="no-scroll-bar h-full overflow-auto">
+			<ul>
 				{#each $routeStopQuery.data.data as routeStop}
-					<li class="mb-4">
+					<li class="mb-3">
 						<Stop
 							stopId={routeStop.stop}
 							{companyId}
@@ -368,6 +343,33 @@
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if $routeQuery.isSuccess}
+			<div class="mt-2 grid gap-3 pb-4">
+				<FareCard
+					loading={$fareTableQuery.isLoading}
+					error={$fareTableQuery.isError}
+					onretry={() => $fareTableQuery.refetch()}
+					adult={busFare?.adult}
+					subtitle={busFare && fareDest
+						? `${m.fare_full()} · ${m.direction_to({
+								destination: fareDest
+							})}`
+						: undefined}
+				/>
+				<ServiceHoursCard
+					loading={$headwayQuery.isLoading}
+					error={$headwayQuery.isError}
+					onretry={() => $headwayQuery.refetch()}
+					days={serviceDays}
+				/>
+				<TrafficNewsCard
+					loading={$trafficNewsQuery.isLoading}
+					error={$trafficNewsQuery.isError}
+					onretry={() => $trafficNewsQuery.refetch()}
+					incidents={relatedNews}
+				/>
+			</div>
 		{/if}
 	</div>
 </div>

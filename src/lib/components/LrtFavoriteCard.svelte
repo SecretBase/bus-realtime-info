@@ -130,26 +130,24 @@
 			</div>
 			<a
 				href={stopHref}
-				class="flex flex-wrap gap-2 px-4 pb-4 active:opacity-80"
+				class="grid gap-1.5 px-4 pb-4 active:opacity-80"
 				data-sveltekit-preload-data="hover"
 			>
 				{#if $etaQuery.isSuccess && isLrtScheduleOk($etaQuery.data) && shown.length > 0}
 					{#each shown as train, index (`${train.route_no}-${train.time_ch}-${index}`)}
-						<span
-							class="bg-vesuvius-100 text-vesuvius-900 inline-flex min-w-[4.5rem] flex-col rounded-full px-3 py-1.5 text-center text-sm font-medium"
-						>
-							<span class="tabular-nums">{lrtTrainTime(train)}</span>
-							<span class="text-vesuvius-700 text-xs font-normal"
-								>{lrtTrainDest(train)}</span
+						<div class="flex items-baseline justify-between gap-3">
+							<span class="text-vesuvius-700 min-w-0 truncate text-sm">
+								{lrtTrainDest(train)}
+							</span>
+							<span
+								class="text-vesuvius-900 shrink-0 text-base font-semibold tabular-nums"
 							>
-						</span>
+								{lrtTrainTime(train)}
+							</span>
+						</div>
 					{/each}
 				{:else}
-					<span
-						class="bg-vesuvius-50 text-vesuvius-600 inline-block min-w-[4.5rem] rounded-full px-3 py-1.5 text-center text-sm"
-					>
-						{m.no_service()}
-					</span>
+					<span class="text-vesuvius-600 text-sm">{m.no_service()}</span>
 				{/if}
 			</a>
 		</div>

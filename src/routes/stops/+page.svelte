@@ -164,10 +164,16 @@
 	{@const ordered = routesForQuery(stop, searchFilter)}
 	{@const shown = ordered.slice(0, SEARCH_ROUTE_LIMIT)}
 	{@const extra = ordered.length - shown.length}
+	{@const query = searchFilter.trim().toLowerCase()}
 	{#if shown.length > 0}
-		<div class="mt-1 flex flex-wrap gap-x-2 gap-y-1">
+		<div class="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-1">
 			{#each shown as item}
-				<span class="text-vesuvius-700 text-sm">
+				{@const matched = query !== '' && item.route.toLowerCase() === query}
+				<span
+					class="text-sm {matched
+						? 'text-vesuvius-900 bg-vesuvius-100 rounded-sm px-1 font-medium'
+						: 'text-vesuvius-500'}"
+				>
 					{m.route_to_dest({
 						route: item.route,
 						destination: getDestination(item)
@@ -175,7 +181,7 @@
 				</span>
 			{/each}
 			{#if extra > 0}
-				<span class="text-vesuvius-600 text-sm">{m.more_routes({ count: extra })}</span>
+				<span class="text-vesuvius-400 text-sm">{m.more_routes({ count: extra })}</span>
 			{/if}
 		</div>
 	{/if}
@@ -312,50 +318,38 @@
 			<ul class="grid gap-3">
 				{#each filteredNearbyStops as stop (stop.kind === 'lrt' ? `lrt-${stop.id}` : stop.companyId + stop.stop)}
 					<li>
-						{#if stop.kind === 'lrt'}
-							<a
-								href={localizeHref(`/mtr/lrt/${stop.id}`)}
-								class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
-							>
-								<div class="flex items-start gap-3">
+						<a
+							href={localizeHref(
+								stop.kind === 'lrt' ? `/mtr/lrt/${stop.id}` : `/stops/${stop.stop}`
+							)}
+							class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
+						>
+							<div class="flex items-start gap-3">
+								{#if stop.kind === 'lrt'}
 									<LrtBadge />
-									<div class="min-w-0 flex-1">
-										<div class="flex items-start justify-between gap-2">
-											<span class="text-vesuvius-900 font-medium"
-												>{getLrtStationName(stop)}</span
-											>
-											<span class="text-vesuvius-700 shrink-0 text-sm"
-												>{m.distance_meters({
-													distance: Math.round(stop.distanceMeters)
-												})}</span
-											>
-										</div>
-									</div>
-								</div>
-							</a>
-						{:else}
-							<a
-								href={localizeHref(`/stops/${stop.stop}`)}
-								class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
-							>
-								<div class="flex items-start gap-3">
+								{:else}
 									<CompanyBadge companyId={stop.companyId} />
-									<div class="min-w-0 flex-1">
-										<div class="flex items-start justify-between gap-2">
-											<span class="text-vesuvius-900 font-medium"
-												>{getStopName(stop)}</span
-											>
-											<span class="text-vesuvius-700 shrink-0 text-sm"
-												>{m.distance_meters({
-													distance: Math.round(stop.distanceMeters)
-												})}</span
-											>
-										</div>
-										<NearbyStopRoutes {stop} />
+								{/if}
+								<div class="min-w-0 flex-1">
+									<div class="flex items-start justify-between gap-2">
+										<span class="text-vesuvius-900 font-medium">
+											{stop.kind === 'lrt'
+												? getLrtStationName(stop)
+												: getStopName(stop)}
+										</span>
+										<span
+											class="text-vesuvius-600 shrink-0 text-sm tabular-nums"
+											>{m.distance_meters({
+												distance: Math.round(stop.distanceMeters)
+											})}</span
+										>
 									</div>
+									{#if stop.kind === 'bus'}
+										<NearbyStopRoutes {stop} />
+									{/if}
 								</div>
-							</a>
-						{/if}
+							</div>
+						</a>
 					</li>
 				{/each}
 			</ul>

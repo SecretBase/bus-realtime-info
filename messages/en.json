@@ -70,6 +70,7 @@
 	"service_from": "From {origin}",
 	"service_normal": "Normal",
 	"service_special": "Special {type}",
+	"service_branch_label": "Service",
 	"service_today": "Today",
 	"service_today_holiday": "Public holiday today",
 	"service_holiday_follows_sunday": "Public holidays follow Sunday.",

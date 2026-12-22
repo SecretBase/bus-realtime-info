@@ -70,6 +70,7 @@
 	"service_from": "由{origin}",
 	"service_normal": "正常班次",
 	"service_special": "特別班次 {type}",
+	"service_branch_label": "班次",
 	"service_today": "今日",
 	"service_today_holiday": "今日公眾假期",
 	"service_holiday_follows_sunday": "公眾假期跟星期日。",

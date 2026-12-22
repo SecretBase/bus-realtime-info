@@ -98,32 +98,38 @@
 	{:else if rows.length === 0}
 		<p class="text-gray-600">{m.service_hours_unavailable()}</p>
 	{:else}
-		<dl class="grid gap-2 text-sm">
+		<dl class="grid gap-1.5 text-sm">
 			{#each rows as { key, period, label } (key)}
 				{@const isToday = key === todayKind}
 				<div
-					class="flex items-start justify-between gap-3 rounded-sm px-2 py-1 {isToday
-						? 'bg-vesuvius-50'
+					class="flex items-start justify-between gap-3 rounded-md px-3 py-2 {isToday
+						? 'bg-vesuvius-100 ring-1 ring-vesuvius-300'
 						: ''}"
 				>
-					<dt class="text-gray-600">
+					<dt class="flex min-w-0 flex-wrap items-center gap-1.5 {isToday
+						? 'text-vesuvius-900 font-medium'
+						: 'text-gray-600'}">
 						{label}
 						{#if isToday}
-							<span class="text-vesuvius-800 font-medium">
+							<span
+								class="bg-vesuvius-400 text-vesuvius-900 rounded-full px-2 py-0.5 text-xs font-medium"
+							>
 								{todayIsHoliday
 									? m.service_today_holiday()
 									: m.service_today()}
 							</span>
 						{/if}
 					</dt>
-					<dd class="text-vesuvius-900 text-end tabular-nums">
+					<dd class="text-vesuvius-900 shrink-0 text-end tabular-nums">
 						<div>
 							{m.service_period({
 								start: formatClock(period.start),
 								end: formatClock(period.end)
 							})}
 						</div>
-						<div class="text-xs text-gray-600">{headwayLabel(period)}</div>
+						<div class="text-xs font-normal text-gray-600">
+							{headwayLabel(period)}
+						</div>
 					</dd>
 				</div>
 			{/each}

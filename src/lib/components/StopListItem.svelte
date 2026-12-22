@@ -115,23 +115,23 @@
 			}`
 		)}
 		style:--tag={`stop-item-${stopId}`}
-		class={`flex rounded-lg bg-white p-2 shadow-md hover:shadow-lg ${
-			showRouteNumber ? 'justify-between' : 'justify-start gap-4'
-		} stop-list-grid box-border h-min items-center`}
+		class={`flex rounded-lg bg-white p-2.5 shadow-md hover:shadow-lg ${
+			showRouteNumber ? 'justify-between' : 'justify-start gap-3'
+		} box-border min-h-[3.25rem] items-center`}
 	>
-		<div class="col-span-3">
-			<ul class={`flex ${maxEtas > 1 ? 'flex-wrap gap-1' : ''}`}>
+		<div class="shrink-0">
+			<ul class="flex flex-nowrap gap-1">
 				{#each stopEtas ?? [] as eta}
-					<li>
+					<li class="shrink-0">
 						{#if isArrivalMoreThanOneMinuteAway(eta.etaDate) && eta.eta !== null}
 							<span
-								class="bg-vesuvius-300 inline-block min-w-[76px] rounded-full px-3 py-2 text-center"
+								class="bg-vesuvius-300 text-vesuvius-900 inline-block min-w-[4.5rem] rounded-full px-2.5 py-2 text-center text-base font-semibold tabular-nums"
 							>
 								{formatEtaMinutes(new Date(eta.eta).getTime())}
 							</span>
 						{:else if eta.eta !== null}
 							<span
-								class="bg-vesuvius-300 inline-block min-w-[76px] rounded-full px-3 py-2 text-center"
+								class="bg-vesuvius-300 inline-block min-w-[4.5rem] rounded-full px-2.5 py-2 text-center text-base font-semibold"
 							>
 								<span class="animate-pulse font-bold text-red-600"
 									>{m.arriving_soon()}</span
@@ -139,15 +139,15 @@
 							</span>
 						{:else}
 							<span
-								class="bg-vesuvius-300 inline-block min-w-[76px] rounded-full px-3 py-2 text-center text-gray-600"
+								class="bg-vesuvius-300 inline-block min-w-[4.5rem] rounded-full px-2.5 py-2 text-center text-base text-gray-600"
 								>{m.no_service()}</span
 							>
 						{/if}
 					</li>
 				{:else}
-					<li>
+					<li class="shrink-0">
 						<span
-							class="bg-vesuvius-300 rounded-full py-2 px-3 inline-block min-w-[76px] text-center text-gray-600"
+							class="bg-vesuvius-300 inline-block min-w-[4.5rem] rounded-full px-2.5 py-2 text-center text-base text-gray-600"
 							>{m.no_service()}</span
 						>
 					</li>
@@ -156,8 +156,8 @@
 		</div>
 		<div
 			class={`${
-				showRouteNumber ? 'col-span-6 text-center' : 'col-span-3'
-			} h-min`}
+				showRouteNumber ? 'text-center' : ''
+			} min-w-0 flex-1 truncate`}
 			style:--tag={`stop-title-${stopId}`}
 		>
 			{getStopName($stopQuery.data.data)}

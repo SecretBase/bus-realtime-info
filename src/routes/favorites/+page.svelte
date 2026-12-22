@@ -214,48 +214,27 @@
 			>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'recent' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'recent'}
 					onclick={() => setSortMode('recent')}>{m.sort_recent()}</Button
 				>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'route' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'route'}
 					onclick={() => setSortMode('route')}>{m.sort_route()}</Button
 				>
 				<Button
 					type="button"
-					class="px-2 py-3 text-sm"
+					class="px-2 py-1.5 text-xs"
 					variant={sortMode === 'custom' ? 'primary' : 'secondary'}
 					aria-pressed={sortMode === 'custom'}
 					onclick={() => setSortMode('custom')}>{m.sort_custom()}</Button
 				>
 			</div>
 		{/if}
-		<p class="text-vesuvius-900 text-sm">{m.launch_setting_label()}</p>
-		<div
-			class="grid w-full auto-cols-fr grid-flow-col gap-2"
-			role="group"
-			aria-label={m.launch_setting_label()}
-		>
-			<Button
-				type="button"
-				class="px-2 py-3 text-sm"
-				variant={launch === 'home' ? 'primary' : 'secondary'}
-				aria-pressed={launch === 'home'}
-				onclick={() => setLaunchPage('home')}>{m.launch_home()}</Button
-			>
-			<Button
-				type="button"
-				class="px-2 py-3 text-sm"
-				variant={launch === 'favorites' ? 'primary' : 'secondary'}
-				aria-pressed={launch === 'favorites'}
-				onclick={() => setLaunchPage('favorites')}>{m.launch_favorites()}</Button
-			>
-		</div>
 	</div>
 
 	<div class="no-scroll-bar min-h-0 w-full overflow-y-auto">
@@ -363,5 +342,29 @@
 				{/each}
 			</ul>
 		{/if}
+		<div
+			class="text-vesuvius-600 mt-4 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 px-1 text-xs"
+			role="group"
+			aria-label={m.launch_setting_label()}
+		>
+			<span>{m.launch_setting_label()}</span>
+			<button
+				type="button"
+				class="rounded-sm px-1 py-0.5 {launch === 'home'
+					? 'text-vesuvius-900 font-medium'
+					: 'text-vesuvius-500'}"
+				aria-pressed={launch === 'home'}
+				onclick={() => setLaunchPage('home')}>{m.launch_home()}</button
+			>
+			<span class="text-vesuvius-400" aria-hidden="true">/</span>
+			<button
+				type="button"
+				class="rounded-sm px-1 py-0.5 {launch === 'favorites'
+					? 'text-vesuvius-900 font-medium'
+					: 'text-vesuvius-500'}"
+				aria-pressed={launch === 'favorites'}
+				onclick={() => setLaunchPage('favorites')}>{m.launch_favorites()}</button
+			>
+		</div>
 	</div>
 </div>

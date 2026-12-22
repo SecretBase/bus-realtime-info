@@ -62,34 +62,33 @@
 </script>
 
 {#if shown.length > 0}
-	<div class="mt-1 grid gap-1">
+	<div class="mt-1.5 grid grid-cols-[auto_minmax(0,1fr)_auto] gap-x-2 gap-y-0.5">
 		{#each shown as item (`${item.route}:${item.direction}`)}
 			{@const eta = nextEta(item)}
-			<div class="flex items-baseline justify-between gap-2">
-				<span class="text-vesuvius-700 min-w-0 truncate text-sm">
-					{m.route_to_dest({
-						route: item.route,
-						destination: getDestination(item)
-					})}
-				</span>
+			<span class="text-vesuvius-800 pt-0.5 text-sm tabular-nums"
+				>{item.route}</span
+			>
+			<span class="text-vesuvius-600 min-w-0 truncate pt-0.5 text-sm"
+				>{getDestination(item)}</span
+			>
+			<span
+				class="min-w-[4.75rem] text-end text-base font-semibold tabular-nums {eta &&
+				eta.eta !== null &&
+				!isArrivalMoreThanOneMinuteAway(eta.etaDate)
+					? 'animate-pulse font-bold text-red-600'
+					: 'text-vesuvius-900'}"
+			>
 				{#if eta && eta.eta !== null}
-					{#if isArrivalMoreThanOneMinuteAway(eta.etaDate)}
-						<span
-							class="text-vesuvius-900 shrink-0 text-sm font-medium tabular-nums"
-						>
-							{formatEtaMinutes(new Date(eta.eta).getTime())}
-						</span>
-					{:else}
-						<span
-							class="shrink-0 animate-pulse text-sm font-bold text-red-600"
-							>{m.arriving_soon()}</span
-						>
-					{/if}
+					{isArrivalMoreThanOneMinuteAway(eta.etaDate)
+						? formatEtaMinutes(new Date(eta.eta).getTime())
+						: m.arriving_soon()}
 				{/if}
-			</div>
+			</span>
 		{/each}
 		{#if extra > 0}
-			<span class="text-vesuvius-600 text-sm">{m.more_routes({ count: extra })}</span>
+			<span class="text-vesuvius-500 col-span-3 text-sm"
+				>{m.more_routes({ count: extra })}</span
+			>
 		{/if}
 	</div>
 {/if}
