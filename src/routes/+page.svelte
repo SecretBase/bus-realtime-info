@@ -20,6 +20,7 @@
 	import {
 		HOMEPAGE_CTB_ROUTES_KEY,
 		HOMEPAGE_KMB_ROUTES_KEY,
+		loadRouteSnapshot,
 		pickSuccessfulRoutes,
 		readCachedRoutes,
 		showRouteLoadError,
@@ -85,6 +86,18 @@
 		queryFn: getBusFareTable
 	});
 
+	const ctbSnapshotQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: ['homepage-routes-snapshot', 'CTB'],
+		queryFn: () => loadRouteSnapshot('/ctb-routes.json')
+	});
+
+	const kmbSnapshotQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: ['homepage-routes-snapshot', 'KMB'],
+		queryFn: () => loadRouteSnapshot('/kmb-routes.json')
+	});
+
 	let routeFilter = $state('');
 
 	const cachedCtbRoutes = browser
@@ -97,13 +110,15 @@
 	const ctbRoutes = $derived(
 		pickSuccessfulRoutes<CachedHomepageRoute>(
 			$ctbQuery.data?.data,
-			cachedCtbRoutes
+			cachedCtbRoutes,
+			$ctbSnapshotQuery.data
 		)
 	);
 	const kmbRoutes = $derived(
 		pickSuccessfulRoutes<CachedHomepageRoute & { co: 'KMB' }>(
 			inboundKmbRoutes($kmbQuery.data?.data),
-			cachedKmbRoutes?.map((route) => ({ ...route, co: 'KMB' as const }))
+			cachedKmbRoutes?.map((route) => ({ ...route, co: 'KMB' as const })),
+			$kmbSnapshotQuery.data?.map((route) => ({ ...route, co: 'KMB' as const }))
 		)
 	);
 
@@ -140,7 +155,12 @@
 		});
 	});
 
-	const isLoading = $derived($ctbQuery.isLoading || $kmbQuery.isLoading);
+	const isLoading = $derived(
+		$ctbQuery.isLoading ||
+			$kmbQuery.isLoading ||
+			$ctbSnapshotQuery.isLoading ||
+			$kmbSnapshotQuery.isLoading
+	);
 	const hasError = $derived($ctbQuery.isError || $kmbQuery.isError);
 	const hasData = $derived(ctbRoutes.length > 0 || kmbRoutes.length > 0);
 

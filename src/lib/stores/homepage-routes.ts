@@ -40,11 +40,97 @@ export function parseCachedRoutes(
 }
 
 export function pickSuccessfulRoutes<T>(
-	live: T[] | undefined,
-	cached: T[] | null | undefined
+	...lists: Array<T[] | null | undefined>
 ): T[] {
-	if (live && live.length > 0) return live;
-	return cached ?? [];
+	for (const list of lists) {
+		if (list && list.length > 0) return list;
+	}
+	return [];
+}
+
+function xmlField(block: string, tag: string) {
+	return (
+		block.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`))?.[1]?.trim() ?? ''
+	);
+}
+
+export function parseCtbRoutesFromTdXml(xml: string): CachedHomepageRoute[] {
+	const byRoute = new Map<
+		string,
+		{ score: number; id: number; route: CachedHomepageRoute }
+	>();
+	for (const match of xml.matchAll(/<ROUTE>([\s\S]*?)<\/ROUTE>/g)) {
+		const block = match[1] ?? '';
+		if (!xmlField(block, 'COMPANY_CODE').split('+').includes('CTB')) continue;
+		const route = xmlField(block, 'ROUTE_NAMEE');
+		if (!route) continue;
+		const score =
+			(xmlField(block, 'SERVICE_MODE') === 'R' ? 2 : 0) +
+			(xmlField(block, 'SPECIAL_TYPE') === '0' ? 1 : 0);
+		const id = Number(xmlField(block, 'ROUTE_ID')) || 0;
+		const prev = byRoute.get(route);
+		if (prev && (prev.score > score || (prev.score === score && prev.id <= id))) {
+			continue;
+		}
+		byRoute.set(route, {
+			score,
+			id,
+			route: {
+				co: 'CTB',
+				route,
+				orig_tc: xmlField(block, 'LOC_START_NAMEC'),
+				orig_en: xmlField(block, 'LOC_START_NAMEE'),
+				dest_tc: xmlField(block, 'LOC_END_NAMEC'),
+				dest_en: xmlField(block, 'LOC_END_NAMEE')
+			}
+		});
+	}
+	return [...byRoute.values()].map((item) => item.route);
+}
+
+export function snapshotRoutesFromUnknown(
+	data: unknown
+): CachedHomepageRoute[] | null {
+	if (!Array.isArray(data) || data.length === 0) return null;
+	if (!data.every(isCachedHomepageRoute)) return null;
+	return data;
+}
+
+export function resolveCtbSnapshot(
+	live: unknown,
+	xml: string | null
+): CachedHomepageRoute[] | null {
+	const fromLive = snapshotRoutesFromUnknown(live);
+	if (fromLive) return fromLive;
+	if (!xml) return null;
+	const fromXml = parseCtbRoutesFromTdXml(xml);
+	return cacheableRouteList(fromXml) ? fromXml : null;
+}
+
+export function kmbInboundSnapshot(
+	data: unknown
+): CachedHomepageRoute[] | null {
+	if (!Array.isArray(data)) return null;
+	const routes: CachedHomepageRoute[] = [];
+	for (const item of data) {
+		if (!isCachedHomepageRoute(item) || item.bound !== 'I') continue;
+		routes.push({
+			route: item.route,
+			dest_tc: item.dest_tc,
+			dest_en: item.dest_en,
+			orig_tc: item.orig_tc,
+			orig_en: item.orig_en,
+			co: 'KMB',
+			bound: 'I'
+		});
+	}
+	return routes.length > 0 ? routes : null;
+}
+
+export async function loadRouteSnapshot(url: string) {
+	const response = await fetch(url);
+	if (!response.ok) return null;
+	return parseCachedRoutes(await response.text());
 }
 
 export function cacheableRouteList(
