@@ -147,11 +147,14 @@ export function stopMatchesQuery(stop: IndexedStop, query: string): boolean {
 	const trimmed = query.trim();
 	if (!trimmed) return false;
 	const lower = trimmed.toLowerCase();
-	return (
+	if (
 		stop.name_tc.includes(trimmed) ||
 		stop.name_en.toLowerCase().includes(lower) ||
 		stop.stop.toLowerCase().includes(lower)
-	);
+	) {
+		return true;
+	}
+	return stop.routes.some((item) => item.route.toLowerCase() === lower);
 }
 
 export function distanceMeters(

@@ -46,7 +46,7 @@ export function compareRouteIds(a: string, b: string): number {
 }
 
 function routeGroup(stop: SortableFavorite): number {
-	if (stop.companyId === 'MTR') return 2;
+	if (stop.companyId === 'MTR' || stop.companyId === 'LRT') return 2;
 	return parseRouteId(stop.routeId) ? 0 : 1;
 }
 

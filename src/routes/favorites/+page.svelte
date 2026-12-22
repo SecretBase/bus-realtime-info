@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FavoriteCard from '$lib/components/FavoriteCard.svelte';
+	import LrtFavoriteCard from '$lib/components/LrtFavoriteCard.svelte';
 	import MtrFavoriteCard from '$lib/components/MtrFavoriteCard.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import {
@@ -9,10 +10,18 @@
 		type FavoriteSortMode,
 		type FavoriteStop
 	} from '$lib/stores/favorites';
+	import {
+		launchPage,
+		resolveLaunchPage,
+		type LaunchPage
+	} from '$lib/stores/launch-page';
 	import type { Direction } from '$lib/api/ctb/types';
+	import { getLrtStations, getLrtStationsQueryKey } from '$lib/api/mtr/lrt';
+	import { findLrtStation, lrtStationMatches } from '$lib/api/mtr/lrt-data';
 	import { getMtrLineName, getMtrStationName } from '$lib/api/mtr/data';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
+	import { createQuery } from '@tanstack/svelte-query';
 	import {
 		favoriteKey,
 		moveFavorite,
@@ -36,12 +45,28 @@
 
 	const sortMode = $derived(resolveFavoriteSortMode($favoriteSortMode));
 	const customMode = $derived(sortMode === 'custom');
+	const launch = $derived(resolveLaunchPage($launchPage));
+
+	const lrtStationsQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: getLrtStationsQueryKey(),
+		queryFn: getLrtStations
+	});
 
 	const stops = $derived.by(() => {
 		const query = filterString.trim().toLowerCase();
 		const filtered = $favorites.stops.filter((stop) => {
 			if (!query) return true;
 			if (stop.routeId.toLowerCase().startsWith(query)) return true;
+			if (stop.companyId === 'LRT') {
+				const station = findLrtStation(
+					$lrtStationsQuery.data ?? [],
+					stop.stopId
+				);
+				return station
+					? lrtStationMatches(station, filterString)
+					: stop.stopId.toLowerCase().includes(query);
+			}
 			if (stop.companyId !== 'MTR') return false;
 			return (
 				getMtrStationName(stop.stopId).toLowerCase().includes(query) ||
@@ -50,6 +75,10 @@
 		});
 		return sortFavorites(filtered, sortMode);
 	});
+
+	function setLaunchPage(page: LaunchPage) {
+		launchPage.set(page);
+	}
 
 	function setSortMode(mode: FavoriteSortMode) {
 		favoriteSortMode.set(mode);
@@ -206,6 +235,27 @@
 				>
 			</div>
 		{/if}
+		<p class="text-vesuvius-900 text-sm">{m.launch_setting_label()}</p>
+		<div
+			class="grid w-full auto-cols-fr grid-flow-col gap-2"
+			role="group"
+			aria-label={m.launch_setting_label()}
+		>
+			<Button
+				type="button"
+				class="px-2 py-3 text-sm"
+				variant={launch === 'home' ? 'primary' : 'secondary'}
+				aria-pressed={launch === 'home'}
+				onclick={() => setLaunchPage('home')}>{m.launch_home()}</Button
+			>
+			<Button
+				type="button"
+				class="px-2 py-3 text-sm"
+				variant={launch === 'favorites' ? 'primary' : 'secondary'}
+				aria-pressed={launch === 'favorites'}
+				onclick={() => setLaunchPage('favorites')}>{m.launch_favorites()}</Button
+			>
+		</div>
 	</div>
 
 	<div class="no-scroll-bar min-h-0 w-full overflow-y-auto">
@@ -283,6 +333,14 @@
 								<MtrFavoriteCard
 									line={stop.routeId}
 									station={stop.stopId}
+									onRemove={() => removeFavorite(stop)}
+									pinned={customMode ? Boolean(stop.pinned) : undefined}
+									onTogglePin={customMode ? () => togglePin(stop) : undefined}
+									dragHandle={customMode ? dragHandle : undefined}
+								/>
+							{:else if stop.companyId === 'LRT'}
+								<LrtFavoriteCard
+									stationId={stop.stopId}
 									onRemove={() => removeFavorite(stop)}
 									pinned={customMode ? Boolean(stop.pinned) : undefined}
 									onTogglePin={customMode ? () => togglePin(stop) : undefined}

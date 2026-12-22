@@ -1,15 +1,31 @@
 <script lang="ts">
 	import type { Pathname } from '$app/types';
 	import { resolve } from '$app/paths';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { locales, localizeHref } from '$lib/paraglide/runtime';
+	import { launchPage, resolveLaunchPage } from '$lib/stores/launch-page';
+	import {
+		deLocalizeUrl,
+		locales,
+		localizeHref
+	} from '$lib/paraglide/runtime';
 	import './app.css';
 	import { QueryClientProvider } from '@tanstack/svelte-query';
+	import { onMount } from 'svelte';
+	import { get } from 'svelte/store';
 	import type { PageData } from './$types';
 	import Footer from '$lib/components/Footer.svelte';
 	import ViewTransition from './ViewTransition.svelte';
 
 	const { data, children } = $props<{ data: PageData }>();
+
+	onMount(() => {
+		if (sessionStorage.getItem('launch-handled')) return;
+		sessionStorage.setItem('launch-handled', '1');
+		if (resolveLaunchPage(get(launchPage)) !== 'favorites') return;
+		if (deLocalizeUrl(page.url).pathname !== '/') return;
+		goto(localizeHref('/favorites'), { replaceState: true });
+	});
 </script>
 
 <QueryClientProvider client={data.queryClient}>

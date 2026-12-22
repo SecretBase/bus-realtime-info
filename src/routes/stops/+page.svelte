@@ -1,9 +1,16 @@
 <script lang="ts">
 	import { getCtbStopIndex, getCtbStopIndexQueryKey } from '$lib/api/ctb';
 	import { getKmbStopIndex, getKmbStopIndexQueryKey } from '$lib/api/kmb';
+	import { getLrtStations, getLrtStationsQueryKey } from '$lib/api/mtr/lrt';
+	import {
+		getLrtStationName,
+		type LrtStation
+	} from '$lib/api/mtr/lrt-data';
 	import Button from '$lib/components/Button.svelte';
 	import CompanyBadge from '$lib/components/CompanyBadge.svelte';
 	import LoadingSkeleton from '$lib/components/LoadingSkeleton.svelte';
+	import LrtBadge from '$lib/components/LrtBadge.svelte';
+	import NearbyStopRoutes from '$lib/components/NearbyStopRoutes.svelte';
 	import * as m from '$lib/paraglide/messages.js';
 	import { localizeHref } from '$lib/paraglide/runtime';
 	import {
@@ -41,6 +48,12 @@
 		queryFn: () => getCtbStopIndex()
 	});
 
+	const lrtStationsQuery = createQuery({
+		staleTime: Infinity,
+		queryKey: getLrtStationsQueryKey(),
+		queryFn: getLrtStations
+	});
+
 	const kmbStops = $derived(
 		$kmbIndexQuery.data ? expandKmbStops($kmbIndexQuery.data) : []
 	);
@@ -55,15 +68,39 @@
 		allStops.filter((stop) => stopMatchesQuery(stop, searchFilter)).slice(0, 50)
 	);
 
+	type NearbyBus = IndexedStop & {
+		kind: 'bus';
+		distanceMeters: number;
+	};
+	type NearbyLrt = LrtStation & {
+		kind: 'lrt';
+		distanceMeters: number;
+	};
+	type NearbyPlace = NearbyBus | NearbyLrt;
+
 	const nearbyStops = $derived.by(() => {
 		const location = userLocation;
-		if (!location) return [];
-		return allStops
-			.map((stop) => ({
-				...stop,
-				distanceMeters: distanceMeters(stop, location.latitude, location.longitude)
-			}))
-			.sort((a, b) => a.distanceMeters - b.distanceMeters);
+		if (!location) return [] as NearbyPlace[];
+		const buses: NearbyPlace[] = allStops.map((stop) => ({
+			...stop,
+			kind: 'bus' as const,
+			distanceMeters: distanceMeters(stop, location.latitude, location.longitude)
+		}));
+		const lrt: NearbyPlace[] = ($lrtStationsQuery.data ?? [])
+			.filter(
+				(station): station is LrtStation & { lat: number; long: number } =>
+					station.lat != null && station.long != null
+			)
+			.map((station) => ({
+				...station,
+				kind: 'lrt' as const,
+				distanceMeters: distanceMeters(
+					{ lat: station.lat, long: station.long },
+					location.latitude,
+					location.longitude
+				)
+			}));
+		return [...buses, ...lrt].sort((a, b) => a.distanceMeters - b.distanceMeters);
 	});
 
 	const filteredNearbyStops = $derived(
@@ -162,7 +199,7 @@
 		{#if activeTab === 'search'}
 			<input
 				type="text"
-				placeholder={m.stop_name_placeholder()}
+				placeholder={m.stop_or_route_placeholder()}
 				bind:value={searchFilter}
 				class="bg-vesuvius-700 w-full rounded-xl border-b p-4 text-center text-white placeholder:text-white"
 			/>
@@ -198,7 +235,7 @@
 		{:else if activeTab === 'search'}
 			{#if !searchFilter.trim()}
 				<div class="rounded-xl bg-white p-6 text-center shadow-md">
-					<p class="text-vesuvius-900">{m.search_stops_hint()}</p>
+					<p class="text-vesuvius-900">{m.search_stops_or_route_hint()}</p>
 				</div>
 			{:else if searchResults.length === 0}
 				<div class="rounded-xl bg-white p-6 text-center shadow-md">
@@ -264,29 +301,52 @@
 			</div>
 		{:else}
 			<ul class="grid gap-3">
-				{#each filteredNearbyStops as stop (stop.companyId + stop.stop)}
+				{#each filteredNearbyStops as stop (stop.kind === 'lrt' ? `lrt-${stop.id}` : stop.companyId + stop.stop)}
 					<li>
-						<a
-							href={localizeHref(`/stops/${stop.stop}`)}
-							class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
-						>
-							<div class="flex items-start gap-3">
-								<CompanyBadge companyId={stop.companyId} />
-								<div class="min-w-0 flex-1">
-									<div class="flex items-start justify-between gap-2">
-										<span class="text-vesuvius-900 font-medium"
-											>{getStopName(stop)}</span
-										>
-										<span class="text-vesuvius-700 shrink-0 text-sm"
-											>{m.distance_meters({
-												distance: Math.round(stop.distanceMeters)
-											})}</span
-										>
+						{#if stop.kind === 'lrt'}
+							<a
+								href={localizeHref(`/mtr/lrt/${stop.id}`)}
+								class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
+							>
+								<div class="flex items-start gap-3">
+									<LrtBadge />
+									<div class="min-w-0 flex-1">
+										<div class="flex items-start justify-between gap-2">
+											<span class="text-vesuvius-900 font-medium"
+												>{getLrtStationName(stop)}</span
+											>
+											<span class="text-vesuvius-700 shrink-0 text-sm"
+												>{m.distance_meters({
+													distance: Math.round(stop.distanceMeters)
+												})}</span
+											>
+										</div>
 									</div>
-									{@render routeLabels(stop)}
 								</div>
-							</div>
-						</a>
+							</a>
+						{:else}
+							<a
+								href={localizeHref(`/stops/${stop.stop}`)}
+								class="block rounded-xl bg-white p-4 shadow-md hover:shadow-lg"
+							>
+								<div class="flex items-start gap-3">
+									<CompanyBadge companyId={stop.companyId} />
+									<div class="min-w-0 flex-1">
+										<div class="flex items-start justify-between gap-2">
+											<span class="text-vesuvius-900 font-medium"
+												>{getStopName(stop)}</span
+											>
+											<span class="text-vesuvius-700 shrink-0 text-sm"
+												>{m.distance_meters({
+													distance: Math.round(stop.distanceMeters)
+												})}</span
+											>
+										</div>
+										<NearbyStopRoutes {stop} />
+									</div>
+								</div>
+							</a>
+						{/if}
 					</li>
 				{/each}
 			</ul>
