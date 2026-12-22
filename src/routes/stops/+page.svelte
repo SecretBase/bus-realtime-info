@@ -20,6 +20,7 @@
 		SEARCH_ROUTE_LIMIT,
 		routesForQuery,
 		stopMatchesQuery,
+		stopSearchRank,
 		type IndexedStop
 	} from '$lib/utils/stop-index';
 	import { getDestination, getStopName } from '$lib/utils/localized';
@@ -66,7 +67,13 @@
 	const allStops = $derived([...kmbStops, ...ctbStops]);
 
 	const searchResults = $derived(
-		allStops.filter((stop) => stopMatchesQuery(stop, searchFilter)).slice(0, 50)
+		allStops
+			.filter((stop) => stopMatchesQuery(stop, searchFilter))
+			.sort(
+				(a, b) =>
+					stopSearchRank(a, searchFilter) - stopSearchRank(b, searchFilter)
+			)
+			.slice(0, 50)
 	);
 
 	type NearbyBus = IndexedStop & {

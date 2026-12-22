@@ -161,11 +161,24 @@ export function stopMatchesQuery(stop: IndexedStop, query: string): boolean {
 	if (
 		stop.name_tc.includes(trimmed) ||
 		stop.name_en.toLowerCase().includes(lower) ||
-		stop.stop.toLowerCase().includes(lower)
+		stop.stop.toLowerCase() === lower
 	) {
 		return true;
 	}
 	return stop.routes.some((item) => item.route.toLowerCase() === lower);
+}
+
+export function stopSearchRank(stop: IndexedStop, query: string): number {
+	const lower = query.trim().toLowerCase();
+	if (!lower) return 2;
+	if (stop.routes.some((item) => item.route.toLowerCase() === lower)) return 0;
+	if (
+		stop.name_tc.toLowerCase().includes(lower) ||
+		stop.name_en.toLowerCase().includes(lower)
+	) {
+		return 1;
+	}
+	return 2;
 }
 
 export function distanceMeters(

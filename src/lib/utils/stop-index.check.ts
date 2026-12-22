@@ -6,6 +6,7 @@ import {
 	getCtbIndexedStop,
 	stopMatchesQuery,
 	routesForQuery,
+	stopSearchRank,
 	type CtbStopIndexFile
 } from './stop-index';
 
@@ -123,6 +124,20 @@ assertEqual(
 	routesForQuery(estate!, '69M')[0]?.route,
 	'69M',
 	'matched route is listed first'
+);
+assertEqual(stopSearchRank(estate!, '69M'), 0, 'route match ranks first');
+assertEqual(stopSearchRank(estate!, '天瑞'), 1, 'name match ranks after route');
+assertEqual(stopSearchRank(estate!, estate!.stop), 2, 'id-only match ranks last');
+assertEqual(
+	stopMatchesQuery(
+		{
+			...estate!,
+			stop: 'C052B4D46E1F4969'
+		},
+		'969'
+	),
+	false,
+	'hex stop id containing 969 is not a 969 route match'
 );
 
 const kmbFile: CtbStopIndexFile = {
