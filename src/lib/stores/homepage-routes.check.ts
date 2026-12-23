@@ -1,5 +1,7 @@
 import {
 	cacheableRouteList,
+	HOMEPAGE_CTB_SNAPSHOT_URL,
+	HOMEPAGE_KMB_SNAPSHOT_URL,
 	isCachedHomepageRoute,
 	kmbInboundSnapshot,
 	parseCachedRoutes,
@@ -77,6 +79,16 @@ assertEqual(
 	pickSuccessfulRoutes([], [sample], [{ ...sample, route: '969' }]),
 	[sample],
 	'last successful cache still beats snapshot'
+);
+assertEqual(
+	HOMEPAGE_CTB_SNAPSHOT_URL,
+	'https://raw.githubusercontent.com/SecretBase/bus-realtime-info/master/data/ctb-routes.json',
+	'Citybus snapshot is fetched from GitHub raw'
+);
+assertEqual(
+	HOMEPAGE_KMB_SNAPSHOT_URL,
+	'https://raw.githubusercontent.com/SecretBase/bus-realtime-info/master/data/kmb-routes.json',
+	'KMB snapshot is fetched from GitHub raw'
 );
 
 const tdXml = `

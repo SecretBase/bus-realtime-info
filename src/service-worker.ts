@@ -67,6 +67,17 @@ registerRoute(
 
 registerRoute(
 	({ url }) =>
+		url.origin === 'https://raw.githubusercontent.com' &&
+		(url.pathname.endsWith('/data/ctb-routes.json') ||
+			url.pathname.endsWith('/data/kmb-routes.json')),
+	new StaleWhileRevalidate({
+		cacheName: 'api-cache',
+		plugins: [new CacheableResponsePlugin({ statuses: [200] })]
+	})
+);
+
+registerRoute(
+	({ url }) =>
 		url.pathname.startsWith('/api/fare') ||
 		(url.origin === 'https://static.data.gov.hk' &&
 			url.pathname.includes('routes-fares-xml')),

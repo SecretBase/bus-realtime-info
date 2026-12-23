@@ -19,7 +19,9 @@
 	import { browser } from '$app/environment';
 	import {
 		HOMEPAGE_CTB_ROUTES_KEY,
+		HOMEPAGE_CTB_SNAPSHOT_URL,
 		HOMEPAGE_KMB_ROUTES_KEY,
+		HOMEPAGE_KMB_SNAPSHOT_URL,
 		loadRouteSnapshot,
 		pickSuccessfulRoutes,
 		readCachedRoutes,
@@ -89,13 +91,13 @@
 	const ctbSnapshotQuery = createQuery({
 		staleTime: Infinity,
 		queryKey: ['homepage-routes-snapshot', 'CTB'],
-		queryFn: () => loadRouteSnapshot('/ctb-routes.json')
+		queryFn: () => loadRouteSnapshot(HOMEPAGE_CTB_SNAPSHOT_URL)
 	});
 
 	const kmbSnapshotQuery = createQuery({
 		staleTime: Infinity,
 		queryKey: ['homepage-routes-snapshot', 'KMB'],
-		queryFn: () => loadRouteSnapshot('/kmb-routes.json')
+		queryFn: () => loadRouteSnapshot(HOMEPAGE_KMB_SNAPSHOT_URL)
 	});
 
 	let routeFilter = $state('');
