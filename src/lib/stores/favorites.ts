@@ -5,7 +5,7 @@ import { isFavoriteSortMode, type FavoriteSortMode } from '../utils/route-sort';
 export type { FavoriteSortMode };
 
 export type FavoriteStop = {
-	companyId: OperatorId | 'MTR';
+	companyId: OperatorId | 'MTR' | 'LRT';
 	routeId: string;
 	stopId: string;
 	direction?: string;

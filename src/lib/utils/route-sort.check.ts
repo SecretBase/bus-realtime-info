@@ -41,15 +41,24 @@ const byRoute = sortFavorites(
 		{ companyId: 'CTB', routeId: '2', stopId: 'A' },
 		{ companyId: 'MTR', routeId: 'ISL', stopId: 'ADM' },
 		{ companyId: 'CTB', routeId: '1A', stopId: 'C' },
-		{ companyId: 'KMB', routeId: '1', stopId: 'D' }
+		{ companyId: 'KMB', routeId: '1', stopId: 'D' },
+		{ companyId: 'LRT', routeId: 'LRT', stopId: '265' }
 	],
 	'route'
 ).map((stop) => `${stop.companyId}:${stop.routeId}`);
 
 assertEqual(
 	byRoute,
-	['KMB:1', 'CTB:1A', 'CTB:2', 'KMB:11', 'MTR:ISL', 'MTR:TWL'],
-	'bus routes before MTR, MTR by line'
+	[
+		'KMB:1',
+		'CTB:1A',
+		'CTB:2',
+		'KMB:11',
+		'MTR:ISL',
+		'LRT:LRT',
+		'MTR:TWL'
+	],
+	'bus routes before MTR/LRT, rail by line'
 );
 
 const missingLast = sortFavorites(

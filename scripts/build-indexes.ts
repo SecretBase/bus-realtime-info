@@ -139,9 +139,54 @@ function toCompactIndex(
 	return file;
 }
 
+function normLrtName(value: string, kind: 'zh' | 'en') {
+	const stripped =
+		kind === 'zh'
+			? value.replace(/站/g, '').replace(/輕鐵/g, '')
+			: value.toLowerCase().replace(/ stop/g, '').replace(/ station/g, '');
+	return stripped.replace(/[（）]/g, (ch) => (ch === '（' ? '(' : ')')).replace(/\s+/g, '');
+}
+
+async function lrtCoordinates() {
+	const query = `SELECT ?zh ?en ?lat ?lon WHERE {
+  ?item wdt:P31 wd:Q2175765 .
+  ?item wdt:P16 wd:Q3083033 .
+  ?item p:P625/psv:P625 ?n .
+  ?n wikibase:geoLatitude ?lat .
+  ?n wikibase:geoLongitude ?lon .
+  OPTIONAL { ?item rdfs:label ?zh FILTER(LANG(?zh)="zh-hant") }
+  OPTIONAL { ?item rdfs:label ?en FILTER(LANG(?en)="en") }
+}`;
+	const response = await fetch(
+		`https://query.wikidata.org/sparql?query=${encodeURIComponent(query)}`,
+		{
+			headers: {
+				Accept: 'application/sparql-results+json',
+				'User-Agent':
+					'bus-realtime-info/1.0 (https://github.com/SecretBase/bus-realtime-info)'
+			}
+		}
+	);
+	if (!response.ok) throw new Error(`wikidata lrt ${response.status}`);
+	const json = (await response.json()) as {
+		results?: {
+			bindings?: {
+				zh?: { value: string };
+				en?: { value: string };
+				lat: { value: string };
+				lon: { value: string };
+			}[];
+		};
+	};
+	return json.results?.bindings ?? [];
+}
+
 async function buildLrt() {
 	const csv = await readCachedOrFetch(LRT_CSV, 'light_rail_routes_and_stops.csv');
-	const stations = new Map<string, { id: string; code: string; tc: string; en: string }>();
+	const stations = new Map<
+		string,
+		{ id: string; code: string; tc: string; en: string; lat?: number; long?: number }
+	>();
 	for (const row of parseCsv(csv)) {
 		const id = row['Stop ID'];
 		if (!id || stations.has(id)) continue;
@@ -152,9 +197,32 @@ async function buildLrt() {
 			en: row['English Name'] ?? ''
 		});
 	}
+	try {
+		const coords = await lrtCoordinates();
+		for (const station of stations.values()) {
+			const hit = coords.find((row) => {
+				const zh = row.zh?.value ?? '';
+				const en = row.en?.value ?? '';
+				return (
+					(zh && normLrtName(zh, 'zh') === normLrtName(station.tc, 'zh')) ||
+					(en && normLrtName(en, 'en') === normLrtName(station.en, 'en'))
+				);
+			});
+			if (!hit) continue;
+			station.lat = Number(hit.lat.value);
+			station.long = Number(hit.lon.value);
+		}
+	} catch (error) {
+		console.warn('lrt coordinates skipped', error);
+	}
 	const list = [...stations.values()].sort((a, b) => Number(a.id) - Number(b.id));
 	writeFileSync(join(STATIC, 'lrt-stations.json'), JSON.stringify(list));
-	console.log('lrt stations', list.length);
+	console.log(
+		'lrt stations',
+		list.length,
+		'with coords',
+		list.filter((station) => station.lat != null).length
+	);
 }
 
 async function buildKmbIndex() {
@@ -544,6 +612,10 @@ const INDEX_FILES = [
 ] as const;
 
 mkdirSync(STATIC, { recursive: true });
+if (process.argv.includes('--lrt')) {
+	await buildLrt();
+	process.exit(0);
+}
 if (
 	!process.env.FORCE_INDEXES &&
 	INDEX_FILES.every((file) => existsSync(join(STATIC, file)))

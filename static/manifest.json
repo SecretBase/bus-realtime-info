@@ -7,6 +7,20 @@
 	"orientation": "portrait",
 	"scope": "/",
 	"start_url": "/",
+	"shortcuts": [
+		{
+			"name": "Favorites",
+			"short_name": "Favorites",
+			"url": "/favorites",
+			"icons": [
+				{
+					"src": "bus150.png",
+					"sizes": "150x150",
+					"type": "image/png"
+				}
+			]
+		}
+	],
 	"icons": [
 		{
 			"sizes": "192x192",

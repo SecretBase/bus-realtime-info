@@ -5,6 +5,8 @@ export type LrtStation = {
 	code: string;
 	tc: string;
 	en: string;
+	lat?: number;
+	long?: number;
 };
 
 export const LRT_LINE_COLOR = '#D4A017';

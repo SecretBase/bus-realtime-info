@@ -143,15 +143,42 @@ export function buildKmbIndexedStops(
 	}));
 }
 
+export function routesForQuery(stop: IndexedStop, query: string): StopRouteRef[] {
+	const lower = query.trim().toLowerCase();
+	if (!lower) return stop.routes;
+	const matched = stop.routes.filter((item) => item.route.toLowerCase() === lower);
+	if (matched.length === 0) return stop.routes;
+	return [
+		...matched,
+		...stop.routes.filter((item) => item.route.toLowerCase() !== lower)
+	];
+}
+
 export function stopMatchesQuery(stop: IndexedStop, query: string): boolean {
 	const trimmed = query.trim();
 	if (!trimmed) return false;
 	const lower = trimmed.toLowerCase();
-	return (
+	if (
 		stop.name_tc.includes(trimmed) ||
 		stop.name_en.toLowerCase().includes(lower) ||
-		stop.stop.toLowerCase().includes(lower)
-	);
+		stop.stop.toLowerCase() === lower
+	) {
+		return true;
+	}
+	return stop.routes.some((item) => item.route.toLowerCase() === lower);
+}
+
+export function stopSearchRank(stop: IndexedStop, query: string): number {
+	const lower = query.trim().toLowerCase();
+	if (!lower) return 2;
+	if (stop.routes.some((item) => item.route.toLowerCase() === lower)) return 0;
+	if (
+		stop.name_tc.toLowerCase().includes(lower) ||
+		stop.name_en.toLowerCase().includes(lower)
+	) {
+		return 1;
+	}
+	return 2;
 }
 
 export function distanceMeters(
