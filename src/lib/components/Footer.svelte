@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/stores';
 	import * as m from '$lib/paraglide/messages.js';
-	import { localizeHref } from '$lib/paraglide/runtime';
+	import { deLocalizeUrl, localizeHref } from '$lib/paraglide/runtime';
 	import LocaleSwitcher from './LocaleSwitcher.svelte';
+
+	const path = $derived(deLocalizeUrl($page.url).pathname);
 </script>
 
 <footer class="bg-vesuvius-700 z-50 text-white" style:--tag="footer">
@@ -13,7 +15,7 @@
 					<a
 						href={localizeHref('/')}
 						class={`hover:[&_svg]:fill-vesuvius-300 flex flex-col items-center justify-center ${
-							$page.url.pathname === '/' ? '[&_svg]:fill-vesuvius-400' : ''
+							path === '/' ? '[&_svg]:fill-vesuvius-400' : ''
 						}`}
 					>
 						<svg
@@ -34,7 +36,7 @@
 					<a
 						href={localizeHref('/mtr')}
 						class={`hover:[&_svg]:fill-vesuvius-300 flex flex-col items-center justify-center ${
-							$page.url.pathname.startsWith('/mtr')
+							path.startsWith('/mtr')
 								? '[&_svg]:fill-vesuvius-400'
 								: ''
 						}`}
@@ -57,7 +59,7 @@
 					<a
 						href={localizeHref('/stops')}
 						class={`hover:[&_svg]:fill-vesuvius-300 flex flex-col items-center justify-center ${
-							$page.url.pathname.startsWith('/stops')
+							path.startsWith('/stops')
 								? '[&_svg]:fill-vesuvius-400'
 								: ''
 						}`}
@@ -80,7 +82,7 @@
 					<a
 						href={localizeHref('/favorites')}
 						class={`flex flex-col items-center justify-center hover:[&_svg]:fill-red-500 ${
-							$page.url.pathname === '/favorites' ? '[&_svg]:fill-red-600' : ''
+							path === '/favorites' ? '[&_svg]:fill-red-600' : ''
 						}`}
 					>
 						<svg

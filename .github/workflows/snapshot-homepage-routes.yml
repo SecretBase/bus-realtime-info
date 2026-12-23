@@ -1,0 +1,31 @@
+name: Snapshot homepage routes
+
+on:
+  schedule:
+    # 08:00 Hong Kong time (UTC+8)
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun scripts/fetch-homepage-routes.ts
+      - name: Commit route lists
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add static/ctb-routes.json static/kmb-routes.json
+          if git diff --cached --quiet; then
+            echo "No route list changes"
+            exit 0
+          fi
+          git commit -m "chore: snapshot homepage route lists"
+          git push
