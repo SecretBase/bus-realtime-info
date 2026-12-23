@@ -6,7 +6,7 @@ import {
 	resolveCtbSnapshot
 } from '../src/lib/stores/homepage-routes';
 
-const STATIC = join(import.meta.dir, '..', 'static');
+const DATA = join(import.meta.dir, '..', 'data');
 const CTB_URL =
 	process.env.CTB_ROUTE_URL ??
 	'https://rt.data.gov.hk/v2/transport/citybus/route/CTB';
@@ -42,7 +42,7 @@ function writeIfNonEmpty(file: string, routes: unknown) {
 		console.log(`keep ${file}: refusing empty overwrite`);
 		return;
 	}
-	writeFileSync(join(STATIC, file), JSON.stringify(routes));
+	writeFileSync(join(DATA, file), JSON.stringify(routes));
 	console.log(`wrote ${file}`, (routes as unknown[]).length);
 }
 

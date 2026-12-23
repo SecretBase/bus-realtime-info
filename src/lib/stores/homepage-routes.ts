@@ -1,6 +1,12 @@
 export const HOMEPAGE_CTB_ROUTES_KEY = 'homepage-ctb-routes';
 export const HOMEPAGE_KMB_ROUTES_KEY = 'homepage-kmb-routes';
 
+const HOMEPAGE_ROUTE_SNAPSHOT_BASE =
+	'https://raw.githubusercontent.com/SecretBase/bus-realtime-info/master/data';
+
+export const HOMEPAGE_CTB_SNAPSHOT_URL = `${HOMEPAGE_ROUTE_SNAPSHOT_BASE}/ctb-routes.json`;
+export const HOMEPAGE_KMB_SNAPSHOT_URL = `${HOMEPAGE_ROUTE_SNAPSHOT_BASE}/kmb-routes.json`;
+
 export type CachedHomepageRoute = {
 	route: string;
 	dest_tc: string;
